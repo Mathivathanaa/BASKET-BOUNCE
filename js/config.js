@@ -34,7 +34,7 @@
     BALL_SPIN_GRIP: 0.34,   // spin-to-horizontal impulse transfer on bounce
     ROLLING_DECEL: 190,     // px/s^2 rolling resistance on hardwood floor
     MAX_BALL_SPEED: 1650,   // safety velocity clamp (prevents tunneling / corner pinch explosions)
-    SUBSTEPS: 6,
+    SUBSTEPS: 8,
     MAX_DT: 0.05,
 
     // Slingshot launch tuning
@@ -72,8 +72,8 @@
     NET_HEIGHT: 60,
 
     // Shot timeout & rules
-    SHOT_MAX_DURATION: 4.6,
-    SHOT_SETTLE_DELAY: 0.55,
+    SHOT_MAX_DURATION: 5.8,
+    SHOT_SETTLE_DELAY: 0.65,
     ARCADE_TIME: 60,
     CLASSIC_LIVES: 5,
     LEVEL_MAX_SHOTS: 10,

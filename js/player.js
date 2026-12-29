@@ -172,7 +172,7 @@
      * Computes a realistic parabolic launch velocity toward the hoop for keyboard shots.
      * Around 0.68–0.76 power hits the rim center for a smooth swish from any court spot.
      */
-    computeKeyboardShot(hoop, power, lowArc) {
+    computeKeyboardShot(hoop, power, arcMode) {
       const anchor = this.getBallAnchor(false);
       const rawDx = hoop.centerX - anchor.x;
       const dir = rawDx >= 0 ? 1 : -1;
@@ -180,10 +180,15 @@
       const dx = dir * dist;
       const dy = hoop.rimY - anchor.y; // negative (hoop is above ball)
 
-      // Choose a comfortable flight time scaling with distance to the hoop
-      // Low arc lowers flight time for faster line/bank shots
-      const arcScale = lowArc ? 0.89 : 1.0;
-      const baseFlightTime = Math.max(0.58, Math.min(1.26, (0.54 + dist / 840) * arcScale));
+      // Choose flight time by shooting angle:
+      // low arc (true / "low"): faster flatter line shot
+      // standard (false / "standard"): balanced parabolic arc
+      // high arc ("high"): tall rainbow lob shot that clears blockers/hazards
+      let arcScale = 1.0;
+      if (arcMode === true || arcMode === "low") arcScale = 0.89;
+      else if (arcMode === "high") arcScale = 1.24;
+
+      const baseFlightTime = Math.max(0.58, Math.min(1.58, (0.54 + dist / 840) * arcScale));
       // Solve ballistic velocity compensating for linear air drag (k = CFG.AIR_DRAG)
       const k = CFG.AIR_DRAG;
       const damp = (1 - Math.exp(-k * baseFlightTime)) / k;
@@ -207,7 +212,8 @@
         y: anchor.y,
         vx: vx,
         vy: vy,
-        lowArc: !!lowArc
+        lowArc: arcMode === true || arcMode === "low",
+        arcMode: arcMode === true ? "low" : arcMode || "standard"
       };
     }
   }

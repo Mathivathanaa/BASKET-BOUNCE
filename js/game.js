@@ -93,7 +93,7 @@
       this.shakePower = 0;
 
       this.player = new BasketBounce.Player(CFG.PLAYER_SPAWN_X);
-      this.input = { left: false, right: false, lowArc: false };
+      this.input = { left: false, right: false, lowArc: false, highArc: false };
 
       this.ball = this.createBall(CFG.PLAYER_SPAWN_X + 26, CFG.BALL_SPAWN_Y);
       this.trail = [];
@@ -381,6 +381,8 @@
         } else if (key === "ArrowDown" || key === "s" || key === "S") {
           self.input.lowArc = true;
           if (self.phase === "playing") e.preventDefault();
+        } else if (key === "Shift") {
+          self.input.highArc = true;
         } else if (key === "q" || key === "Q") {
           if (self.phase === "playing") {
             self.player.targetSide = "left";
@@ -435,15 +437,18 @@
           self.input.right = false;
         } else if (key === "ArrowDown" || key === "s" || key === "S") {
           self.input.lowArc = false;
+        } else if (key === "Shift") {
+          self.input.highArc = false;
         } else if (
           (key === " " || key === "j" || key === "J" || key === "Enter") &&
           self.player.charging
         ) {
           if (self.phase === "playing" && self.ball.ready) {
+            const arcMode = self.input.lowArc ? "low" : self.input.highArc ? "high" : "standard";
             const shot = self.player.computeKeyboardShot(
               self.hoop,
               self.player.shootPower,
-              self.input.lowArc
+              arcMode
             );
             self.ball.x = shot.x;
             self.ball.y = shot.y;
@@ -962,10 +967,11 @@
 
         // Live trajectory preview while holding keyboard shoot key
         if (this.player.charging) {
+          const arcMode = this.input.lowArc ? "low" : this.input.highArc ? "high" : "standard";
           const shot = this.player.computeKeyboardShot(
             this.hoop,
             this.player.shootPower,
-            this.input.lowArc
+            arcMode
           );
           this.aimData = {
             vx: shot.vx,
