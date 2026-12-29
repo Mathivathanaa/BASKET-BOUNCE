@@ -41,20 +41,34 @@
       this.drawWalls(ctx);
       this.drawHoopBack(ctx, state.hoop, state.netWave, state.rimFlash);
 
-      // Aim guide & ball shadow
+      // Aim guide & shadows
       this.drawBallShadow(ctx, state.ball);
-      if (state.aiming && state.aimData) {
+      if (state.player) {
+        this.drawPlayerShadow(ctx, state.player);
+      }
+
+      // Draw basketball player character behind/alongside ball
+      if (state.player) {
+        this.drawPlayer(ctx, state.player, state.ball.ready, state.aiming);
+      }
+
+      if ((state.aiming || state.charging) && state.aimData) {
         this.drawAimGuide(ctx, state.ball, state.aimData);
       }
 
       // Subtle launch-spot marker when ready
-      if (state.ball.ready && !state.aiming && state.phase === "playing") {
+      if (state.ball.ready && !state.aiming && !state.charging && state.phase === "playing") {
         this.drawReadyPulse(ctx, state.ball, state.time);
       }
 
       // Motion trail & ball
       this.drawTrail(ctx, state.trail, state.streak);
       this.drawBall(ctx, state.ball, state.streak);
+
+      // Keyboard shot power bar next to player while charging
+      if (state.player && state.player.charging) {
+        this.drawPowerMeter(ctx, state.player);
+      }
 
       // Front half of rim and net so ball passes INSIDE the hoop
       this.drawHoopFront(ctx, state.hoop, state.netWave, state.rimFlash);
@@ -506,6 +520,247 @@
       ctx.restore();
     }
 
+    drawPlayerShadow(ctx, player) {
+      const height = Math.max(0, CFG.FLOOR_Y - player.y);
+      const factor = Math.max(0.35, 1 - height / 260);
+      ctx.fillStyle = "rgba(24, 10, 0, " + (0.42 * factor).toFixed(3) + ")";
+      ctx.beginPath();
+      ctx.ellipse(player.x, CFG.FLOOR_Y + 4, 28 * factor, 7 * factor + 1.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    drawPlayer(ctx, player, hasBall, isAiming) {
+      const facing = player.facing || 1;
+      const runSpeed = Math.min(1, Math.abs(player.vx) / CFG.PLAYER_SPEED);
+      const swing = Math.sin(player.runCycle) * runSpeed;
+      const airPose = !player.grounded;
+      const shooting = player.charging || isAiming || player.shootPoseTimer > 0;
+      const followThrough = player.shootPoseTimer > 0;
+
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.scale(facing, 1);
+
+      // Subtle lean while running or shooting
+      const lean = airPose ? 0.08 : runSpeed * 0.07 + (followThrough ? 0.06 : 0);
+      ctx.rotate(lean);
+
+      // Subtle squash/stretch anchored at feet
+      const scaleY = player.squash;
+      const scaleX = 1 / Math.sqrt(scaleY);
+      ctx.scale(scaleX, scaleY);
+
+      const skin = "#c8875b";
+      const skinDark = "#9f623a";
+      const jerseyMain = "#1e3a6e";
+      const jerseyAccent = "#ff7a18";
+      const shortsColor = "#162a52";
+
+      function drawLeg(hipX, angle, isBack) {
+        ctx.save();
+        ctx.translate(hipX, -38);
+        ctx.rotate(angle);
+
+        // Thigh / upper leg
+        ctx.fillStyle = isBack ? skinDark : skin;
+        ctx.fillRect(-6, 0, 12, 20);
+
+        // Calf + sock
+        ctx.fillStyle = isBack ? "#d7dce6" : "#f5f7fb";
+        ctx.fillRect(-5.5, 19, 11, 12);
+
+        // High-top sneaker
+        ctx.fillStyle = isBack ? "#b64010" : "#ff6a1a";
+        ctx.beginPath();
+        ctx.moveTo(-7, 29);
+        ctx.lineTo(13, 29);
+        ctx.quadraticCurveTo(17, 29, 17, 34);
+        ctx.lineTo(17, 37);
+        ctx.lineTo(-8, 37);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "#161925";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // White sneaker sole
+        ctx.fillStyle = "#f4f6fa";
+        ctx.fillRect(-8, 35, 25, 3);
+        ctx.restore();
+      }
+
+      const backLegAngle = airPose ? 0.34 : -swing * 0.58;
+      const frontLegAngle = airPose ? -0.26 : swing * 0.58;
+
+      // Back leg
+      drawLeg(-6, backLegAngle, true);
+
+      // Back arm
+      ctx.save();
+      ctx.translate(-8, -73);
+      const backArmAngle = shooting ? -2.35 : 0.35 + swing * 0.55;
+      ctx.rotate(backArmAngle);
+      ctx.fillStyle = skinDark;
+      ctx.fillRect(-4.5, 0, 9, 26);
+      ctx.restore();
+
+      // Front leg
+      drawLeg(6, frontLegAngle, false);
+
+      // Basketball shorts
+      ctx.fillStyle = shortsColor;
+      ctx.strokeStyle = "#0e1526";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-16, -48);
+      ctx.lineTo(16, -48);
+      ctx.lineTo(19, -28);
+      ctx.lineTo(2, -28);
+      ctx.lineTo(0, -37);
+      ctx.lineTo(-2, -28);
+      ctx.lineTo(-19, -28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Orange stripe down side of shorts
+      ctx.fillStyle = jerseyAccent;
+      ctx.fillRect(10, -47, 4, 18);
+
+      // Torso / Jersey
+      ctx.fillStyle = jerseyMain;
+      ctx.strokeStyle = "#0e1526";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-16, -80, 32, 34, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Orange collar & side jersey trim
+      ctx.fillStyle = jerseyAccent;
+      ctx.fillRect(-15, -80, 30, 5);
+      ctx.fillRect(-15, -51, 30, 3.5);
+      ctx.fillRect(11, -76, 4, 26);
+
+      // Jersey number (kept legible even when flipped)
+      ctx.save();
+      ctx.translate(-1, -62);
+      if (facing < 0) ctx.scale(-1, 1);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 17px 'Segoe UI', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(player.jerseyNumber, 0, 0);
+      ctx.restore();
+
+      // Head
+      ctx.fillStyle = skin;
+      ctx.strokeStyle = "#161925";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(1, -93, 14.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Short dark hair cap
+      ctx.fillStyle = "#1b1d26";
+      ctx.beginPath();
+      ctx.arc(0, -96, 14.8, Math.PI * 0.98, Math.PI * 2.02);
+      ctx.lineTo(13, -97);
+      ctx.lineTo(-14, -97);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sport headband
+      ctx.fillStyle = jerseyAccent;
+      ctx.fillRect(-13.5, -100, 28, 5.5);
+      ctx.fillStyle = "#fff5e4";
+      ctx.fillRect(-13.5, -98, 28, 1.5);
+
+      // Eye + determined brow facing hoop/movement
+      ctx.fillStyle = "#141418";
+      ctx.beginPath();
+      ctx.arc(8, -91, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(8.7, -91.7, 0.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Slight smile
+      ctx.strokeStyle = "#5a2f16";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(7, -86, 3.6, 0.15, Math.PI * 0.6);
+      ctx.stroke();
+
+      // Front arm (dribbling, charging jump shot, or follow-through)
+      ctx.save();
+      ctx.translate(9, -73);
+      let frontArmAngle = -0.35 - swing * 0.5;
+      if (shooting) {
+        frontArmAngle = followThrough ? -2.25 : -2.65;
+      } else if (hasBall) {
+        const dribbleLift = Math.abs(Math.sin(player.dribblePhase));
+        frontArmAngle = -0.68 + (1 - dribbleLift) * 0.45;
+      }
+      ctx.rotate(frontArmAngle);
+      ctx.fillStyle = skin;
+      ctx.strokeStyle = "#161925";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(-4.5, 0, 9.5, 28, 4.5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Orange wristband
+      ctx.fillStyle = jerseyAccent;
+      ctx.fillRect(-4.5, 18, 9.5, 4);
+
+      // Hand
+      ctx.fillStyle = skin;
+      ctx.beginPath();
+      ctx.arc(0.5, 28, 4.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    drawPowerMeter(ctx, player) {
+      const barW = 10;
+      const barH = 74;
+      const x = player.x - 44;
+      const y = player.y - 102;
+      const p = player.shootPower;
+
+      ctx.save();
+      // Background capsule
+      ctx.fillStyle = "rgba(10, 15, 32, 0.78)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(x, y, barW, barH, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Fill gradient based on closeness to 0.72 sweet spot
+      const dist = Math.abs(p - 0.72);
+      const fillColor = dist < 0.08 ? "#39d98a" : dist < 0.18 ? "#ffd166" : "#ff6b35";
+      const fillH = Math.max(4, (barH - 4) * p);
+      ctx.fillStyle = fillColor;
+      ctx.beginPath();
+      ctx.roundRect(x + 2, y + barH - 2 - fillH, barW - 4, fillH, 3);
+      ctx.fill();
+
+      // Sweet-spot tick at 72%
+      const sweetY = y + barH - 2 - (barH - 4) * 0.72;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x - 3, sweetY - 1.5, barW + 6, 3);
+
+      ctx.restore();
+    }
+
     drawBallShadow(ctx, ball) {
       const height = Math.max(0, CFG.FLOOR_Y - (ball.y + ball.r));
       const factor = Math.max(0.28, 1 - height / 420);
@@ -549,22 +804,24 @@
         ctx.fill();
       }
 
-      // Subtle pull-back elastic line anchored at ball
-      ctx.save();
-      ctx.strokeStyle = "rgba(255, 185, 80, 0.55)";
-      ctx.lineWidth = 3;
-      ctx.setLineDash([5, 5]);
-      ctx.beginPath();
-      ctx.moveTo(ball.x, ball.y);
-      ctx.lineTo(aimData.pullX, aimData.pullY);
-      ctx.stroke();
-      ctx.restore();
+      // Pull-back elastic line only when dragging with mouse/touch
+      if (aimData.pullX != null && aimData.pullY != null) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 185, 80, 0.55)";
+        ctx.lineWidth = 3;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(ball.x, ball.y);
+        ctx.lineTo(aimData.pullX, aimData.pullY);
+        ctx.stroke();
+        ctx.restore();
 
-      // Anchor dot showing drag point
-      ctx.fillStyle = "#ffb347";
-      ctx.beginPath();
-      ctx.arc(aimData.pullX, aimData.pullY, 6, 0, Math.PI * 2);
-      ctx.fill();
+        // Anchor dot showing drag point
+        ctx.fillStyle = "#ffb347";
+        ctx.beginPath();
+        ctx.arc(aimData.pullX, aimData.pullY, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     drawTrail(ctx, trail, streak) {

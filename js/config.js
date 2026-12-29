@@ -36,11 +36,21 @@
     POWER_SCALE: 5.9,
     MIN_DRAG: 22,
     MAX_DRAG: 175,
-    MAX_LAUNCH_SPEED: 1080,
+    MAX_LAUNCH_SPEED: 1220,
 
     // Hoop geometry
     HOOP_BASE_X: 775,
     HOOP_BASE_Y: 268,
+
+    // Player character properties
+    PLAYER_SPAWN_X: 210,
+    PLAYER_MIN_X: 74,
+    PLAYER_MAX_X: 600,
+    PLAYER_SPEED: 300,
+    PLAYER_JUMP_SPEED: -545,
+    PLAYER_GRAVITY: 1480,
+    PLAYER_HEIGHT: 102,
+    PLAYER_CHARGE_RATE: 1.08,   // full charge in ~0.92s
     RIM_WIDTH: 88,
     RIM_RADIUS: 6,
     BOARD_OFFSET_X: 12,

@@ -73,7 +73,10 @@
       this.shakeTime = 0;
       this.shakePower = 0;
 
-      this.ball = this.createBall(CFG.BALL_SPAWN_X, CFG.BALL_SPAWN_Y);
+      this.player = new BasketBounce.Player(CFG.PLAYER_SPAWN_X);
+      this.input = { left: false, right: false };
+
+      this.ball = this.createBall(CFG.PLAYER_SPAWN_X + 26, CFG.BALL_SPAWN_Y);
       this.trail = [];
       this.particles = [];
       this.callouts = [];
@@ -179,6 +182,9 @@
       this.trail = [];
       this.aiming = false;
       this.aimData = null;
+      this.input.left = false;
+      this.input.right = false;
+      this.player.reset(CFG.PLAYER_SPAWN_X);
 
       this.resetBall(false);
 
@@ -227,15 +233,12 @@
     }
 
     resetBall(randomize) {
-      let x = CFG.BALL_SPAWN_X;
-      let y = CFG.BALL_SPAWN_Y;
-
       if (randomize && this.shotsMade > 0) {
-        x = CFG.BALL_MIN_X + Math.random() * (CFG.BALL_MAX_X - CFG.BALL_MIN_X);
-        y = CFG.BALL_MIN_Y + Math.random() * (CFG.BALL_MAX_Y - CFG.BALL_MIN_Y);
+        // Keep player grounded near their spot; just nudge slightly for fresh angles only when very far
+        this.player.facing = 1;
       }
-
-      this.ball = this.createBall(x, y);
+      const anchor = this.player.getBallAnchor(false);
+      this.ball = this.createBall(anchor.x, anchor.y);
       this.trail = [];
     }
 
@@ -308,14 +311,66 @@
       });
 
       window.addEventListener("keydown", function (e) {
-        if (e.key === "r" || e.key === "R") {
+        const key = e.key;
+        if (key === "ArrowLeft" || key === "a" || key === "A") {
+          self.input.left = true;
+          if (self.phase === "playing") e.preventDefault();
+        } else if (key === "ArrowRight" || key === "d" || key === "D") {
+          self.input.right = true;
+          if (self.phase === "playing") e.preventDefault();
+        } else if (key === "ArrowUp" || key === "w" || key === "W") {
+          if (self.phase === "playing") {
+            e.preventDefault();
+            self.player.jump();
+          }
+        } else if (key === " " || key === "j" || key === "J" || key === "Enter") {
+          if (self.phase !== "playing") {
+            if (key === " ") {
+              e.preventDefault();
+              self.startGame();
+            }
+          } else if (self.ball.ready && !self.player.charging && !self.aiming && !e.repeat) {
+            e.preventDefault();
+            self.sound.ensureContext();
+            self.player.charging = true;
+            self.player.shootPower = 0.2;
+            self.player.chargeDir = 1;
+          } else if (key === " ") {
+            e.preventDefault();
+          }
+        } else if (key === "r" || key === "R") {
           self.startGame();
-        } else if (e.key === "m" || e.key === "M") {
+        } else if (key === "m" || key === "M") {
           self.ui.soundBtn.click();
-        } else if (e.key === " " && self.phase !== "playing") {
-          e.preventDefault();
-          self.startGame();
         }
+      });
+
+      window.addEventListener("keyup", function (e) {
+        const key = e.key;
+        if (key === "ArrowLeft" || key === "a" || key === "A") {
+          self.input.left = false;
+        } else if (key === "ArrowRight" || key === "d" || key === "D") {
+          self.input.right = false;
+        } else if (
+          (key === " " || key === "j" || key === "J" || key === "Enter") &&
+          self.player.charging
+        ) {
+          if (self.phase === "playing" && self.ball.ready) {
+            const shot = self.player.computeKeyboardShot(self.hoop, self.player.shootPower);
+            self.ball.x = shot.x;
+            self.ball.y = shot.y;
+            self.launchBall(shot.vx, shot.vy);
+          } else {
+            self.player.charging = false;
+            self.player.shootPower = 0;
+          }
+        }
+      });
+
+      window.addEventListener("blur", function () {
+        self.input.left = false;
+        self.input.right = false;
+        self.player.charging = false;
       });
     }
 
@@ -330,6 +385,8 @@
     onPointerDown(e) {
       if (this.phase !== "playing" || !this.ball.ready) return;
       this.sound.ensureContext();
+      this.player.charging = false;
+      this.player.shootPower = 0;
 
       this.aiming = true;
       this.activePointerId = e.pointerId;
@@ -413,6 +470,7 @@
       this.ball.vy = vy;
       this.ball.spin = vx > 0 ? -5.8 : 5.8; // Natural backspin
       this.trail = [];
+      this.player.triggerShootPose();
 
       this.shotsTaken += 1;
       if (!this.hasShotOnce) {
@@ -650,6 +708,33 @@
         }
       }
 
+      // Update player character movement, jump, dribble, and shot charge
+      this.player.update(dt, this.input, this.phase === "playing", this.ball.ready, this.aiming);
+
+      // Keep ready ball attached to player's dribbling/shooting hand
+      if (this.ball.ready) {
+        const anchor = this.player.getBallAnchor(this.aiming);
+        this.ball.x = anchor.x;
+        this.ball.y = anchor.y;
+        this.ball.angle += (this.player.vx * 0.04) * dt;
+
+        // Live trajectory preview while holding keyboard shoot key
+        if (this.player.charging) {
+          const shot = this.player.computeKeyboardShot(this.hoop, this.player.shootPower);
+          this.aimData = {
+            vx: shot.vx,
+            vy: shot.vy,
+            pullX: null,
+            pullY: null,
+            powerRatio: this.player.shootPower,
+            canShoot: true,
+            points: Physics.predictTrajectory(shot.x, shot.y, shot.vx, shot.vy, 54)
+          };
+        } else if (!this.aiming) {
+          this.aimData = null;
+        }
+      }
+
       // Ball physics update
       if (this.ball.inFlight) {
         this.ball.flightTime += dt;
@@ -742,6 +827,7 @@
       this.renderer.render({
         time: this.time,
         phase: this.phase,
+        player: this.player,
         ball: this.ball,
         hoop: this.hoop,
         netWave: this.netWave,
@@ -753,6 +839,7 @@
         callouts: this.callouts,
         streak: this.streak,
         aiming: this.aiming,
+        charging: this.player.charging,
         aimData: this.aimData
       });
 
