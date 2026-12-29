@@ -82,7 +82,7 @@
       this.shakePower = 0;
 
       this.player = new BasketBounce.Player(CFG.PLAYER_SPAWN_X);
-      this.input = { left: false, right: false };
+      this.input = { left: false, right: false, lowArc: false };
 
       this.ball = this.createBall(CFG.PLAYER_SPAWN_X + 26, CFG.BALL_SPAWN_Y);
       this.trail = [];
@@ -208,6 +208,7 @@
       this.aimData = null;
       this.input.left = false;
       this.input.right = false;
+      this.input.lowArc = false;
       this.player.reset(CFG.PLAYER_SPAWN_X);
 
       this.resetBall(false);
@@ -286,6 +287,13 @@
         self.onPointerUp(e);
       });
 
+      this.canvas.addEventListener("contextmenu", function (e) {
+        if (self.aiming) {
+          e.preventDefault();
+          self.cancelShotInput();
+        }
+      });
+
       // UI controls
       this.ui.modeOptions.forEach(function (btn) {
         btn.addEventListener("click", function () {
@@ -347,6 +355,30 @@
             e.preventDefault();
             self.player.jump();
           }
+        } else if (key === "ArrowDown" || key === "s" || key === "S") {
+          self.input.lowArc = true;
+          if (self.phase === "playing") e.preventDefault();
+        } else if (key === "q" || key === "Q") {
+          if (self.phase === "playing") {
+            self.player.targetSide = "left";
+            self.player.facing = -1;
+            self.sound.playClick();
+          }
+        } else if (key === "e" || key === "E") {
+          if (self.phase === "playing") {
+            self.player.targetSide = "right";
+            self.player.facing = 1;
+            self.sound.playClick();
+          }
+        } else if (key === "Tab") {
+          if (self.phase === "playing") {
+            e.preventDefault();
+            self.player.targetSide = self.player.targetSide === "left" ? "right" : "left";
+            self.player.facing = self.player.targetSide === "left" ? -1 : 1;
+            self.sound.playClick();
+          }
+        } else if (key === "Escape") {
+          self.cancelShotInput();
         } else if (key === " " || key === "j" || key === "J" || key === "Enter") {
           if (self.phase !== "playing") {
             if (key === " ") {
@@ -375,12 +407,18 @@
           self.input.left = false;
         } else if (key === "ArrowRight" || key === "d" || key === "D") {
           self.input.right = false;
+        } else if (key === "ArrowDown" || key === "s" || key === "S") {
+          self.input.lowArc = false;
         } else if (
           (key === " " || key === "j" || key === "J" || key === "Enter") &&
           self.player.charging
         ) {
           if (self.phase === "playing" && self.ball.ready) {
-            const shot = self.player.computeKeyboardShot(self.hoop, self.player.shootPower);
+            const shot = self.player.computeKeyboardShot(
+              self.hoop,
+              self.player.shootPower,
+              self.input.lowArc
+            );
             self.ball.x = shot.x;
             self.ball.y = shot.y;
             self.launchBall(shot.vx, shot.vy);
@@ -394,8 +432,17 @@
       window.addEventListener("blur", function () {
         self.input.left = false;
         self.input.right = false;
-        self.player.charging = false;
+        self.input.lowArc = false;
+        self.cancelShotInput();
       });
+    }
+
+    cancelShotInput() {
+      this.aiming = false;
+      this.activePointerId = null;
+      this.aimData = null;
+      this.player.charging = false;
+      this.player.shootPower = 0;
     }
 
     toWorldCoords(clientX, clientY) {
@@ -407,6 +454,10 @@
     }
 
     onPointerDown(e) {
+      if (e.button === 2) {
+        this.cancelShotInput();
+        return;
+      }
       if (this.phase !== "playing" || !this.ball.ready) return;
       this.sound.ensureContext();
       this.player.charging = false;
@@ -473,6 +524,10 @@
       const powerRatio = clampedDist / CFG.MAX_DRAG;
       const pullX = this.ball.x - nx * Math.min(clampedDist * 0.55, 76);
       const pullY = this.ball.y - ny * Math.min(clampedDist * 0.55, 76);
+
+      // Face player smoothly toward manual mouse aim direction
+      this.player.targetSide = vx >= 0 ? "right" : "left";
+      this.player.facing = vx >= 0 ? 1 : -1;
 
       this.aimData = {
         vx: vx,
@@ -789,13 +844,18 @@
 
         // Live trajectory preview while holding keyboard shoot key
         if (this.player.charging) {
-          const shot = this.player.computeKeyboardShot(this.hoop, this.player.shootPower);
+          const shot = this.player.computeKeyboardShot(
+            this.hoop,
+            this.player.shootPower,
+            this.input.lowArc
+          );
           this.aimData = {
             vx: shot.vx,
             vy: shot.vy,
             pullX: null,
             pullY: null,
             powerRatio: this.player.shootPower,
+            lowArc: shot.lowArc,
             canShoot: true,
             points: Physics.predictTrajectory(shot.x, shot.y, shot.vx, shot.vy, 54)
           };

@@ -172,7 +172,7 @@
      * Computes a realistic parabolic launch velocity toward the hoop for keyboard shots.
      * Around 0.68–0.76 power hits the rim center for a smooth swish from any court spot.
      */
-    computeKeyboardShot(hoop, power) {
+    computeKeyboardShot(hoop, power, lowArc) {
       const anchor = this.getBallAnchor(false);
       const rawDx = hoop.centerX - anchor.x;
       const dir = rawDx >= 0 ? 1 : -1;
@@ -181,7 +181,9 @@
       const dy = hoop.rimY - anchor.y; // negative (hoop is above ball)
 
       // Choose a comfortable flight time scaling with distance to the hoop
-      const baseFlightTime = Math.max(0.72, Math.min(1.26, 0.54 + dist / 840));
+      // Low arc lowers flight time for faster line/bank shots
+      const arcScale = lowArc ? 0.89 : 1.0;
+      const baseFlightTime = Math.max(0.58, Math.min(1.26, (0.54 + dist / 840) * arcScale));
       // Solve ballistic velocity compensating for linear air drag (k = CFG.AIR_DRAG)
       const k = CFG.AIR_DRAG;
       const damp = (1 - Math.exp(-k * baseFlightTime)) / k;
@@ -204,7 +206,8 @@
         x: anchor.x,
         y: anchor.y,
         vx: vx,
-        vy: vy
+        vy: vy,
+        lowArc: !!lowArc
       };
     }
   }

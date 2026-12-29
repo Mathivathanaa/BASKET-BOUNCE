@@ -964,6 +964,17 @@
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(x - 3, sweetY - 1.5, barW + 6, 3);
 
+      // Live power percentage label above meter
+      const pct = Math.round(p * 100) + "%";
+      ctx.font = "800 11px 'Segoe UI', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(10, 14, 28, 0.9)";
+      ctx.strokeText(pct, x + barW * 0.5, y - 4);
+      ctx.fillStyle = dist < 0.08 ? "#5ef0aa" : "#ffe08a";
+      ctx.fillText(pct, x + barW * 0.5, y - 4);
+
       ctx.restore();
     }
 
@@ -1027,6 +1038,25 @@
         ctx.beginPath();
         ctx.arc(aimData.pullX, aimData.pullY, 6, 0, Math.PI * 2);
         ctx.fill();
+
+        // Compact power percentage badge near drag handle
+        const pctText = Math.round(powerRatio * 100) + "%";
+        ctx.save();
+        ctx.font = "800 11px 'Segoe UI', system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const badgeX = aimData.pullX;
+        const badgeY = aimData.pullY + 20;
+        ctx.fillStyle = "rgba(11, 16, 33, 0.84)";
+        ctx.strokeStyle = powerRatio > 0.85 ? "#ff7846" : "#ffc86b";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(badgeX - 18, badgeY - 9, 36, 18, 9);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#fff5df";
+        ctx.fillText(pctText, badgeX, badgeY + 0.5);
+        ctx.restore();
       }
     }
 
