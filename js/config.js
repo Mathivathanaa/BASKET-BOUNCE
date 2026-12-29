@@ -7,10 +7,10 @@
     // Virtual canvas dimensions (rendered crisply at devicePixelRatio)
     WIDTH: 960,
     HEIGHT: 600,
-    FLOOR_Y: 532,
-    WALL_LEFT: 18,
-    WALL_RIGHT: 942,
-    CEILING_Y: 14,
+    FLOOR_Y: 516,
+    WALL_LEFT: 24,
+    WALL_RIGHT: 936,
+    CEILING_Y: 18,
 
     // Basketball properties
     BALL_RADIUS: 21,

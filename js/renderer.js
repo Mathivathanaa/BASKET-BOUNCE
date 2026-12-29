@@ -38,6 +38,7 @@
 
       this.drawBackground(ctx, state.time);
       this.drawCourt(ctx, state.ball);
+      this.drawWalls(ctx);
       this.drawHoopBack(ctx, state.hoop, state.netWave, state.rimFlash);
 
       // Aim guide & ball shadow
@@ -66,160 +67,304 @@
     }
 
     drawBackground(ctx, time) {
-      // Warm twilight gym sky gradient
-      const bg = ctx.createLinearGradient(0, 0, 0, CFG.FLOOR_Y);
-      bg.addColorStop(0, "#101730");
-      bg.addColorStop(0.55, "#1f2444");
-      bg.addColorStop(1, "#3b283f");
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, CFG.WIDTH, CFG.FLOOR_Y);
+      const innerX = CFG.WALL_LEFT;
+      const innerW = CFG.WALL_RIGHT - CFG.WALL_LEFT;
 
-      // Ambient overhead arena glow
-      const glowLeft = ctx.createRadialGradient(220, 40, 20, 220, 180, 340);
-      glowLeft.addColorStop(0, "rgba(255, 190, 110, 0.2)");
-      glowLeft.addColorStop(1, "rgba(255, 190, 110, 0)");
-      ctx.fillStyle = glowLeft;
-      ctx.fillRect(0, 0, CFG.WIDTH, CFG.FLOOR_Y);
+      // Upper gym back wall gradient (warm twilight arena)
+      const upperWall = ctx.createLinearGradient(0, CFG.CEILING_Y, 0, 360);
+      upperWall.addColorStop(0, "#121a35");
+      upperWall.addColorStop(0.55, "#1f2b4d");
+      upperWall.addColorStop(1, "#2a3556");
+      ctx.fillStyle = upperWall;
+      ctx.fillRect(innerX, CFG.CEILING_Y, innerW, 352);
 
-      const glowRight = ctx.createRadialGradient(775, 110, 16, 775, 220, 320);
-      glowRight.addColorStop(0, "rgba(255, 140, 50, 0.22)");
-      glowRight.addColorStop(1, "rgba(255, 140, 50, 0)");
-      ctx.fillStyle = glowRight;
-      ctx.fillRect(0, 0, CFG.WIDTH, CFG.FLOOR_Y);
-
-      // Gym rafters / diagonal structural beams
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.04)";
-      ctx.lineWidth = 4;
-      for (let x = 0; x < CFG.WIDTH; x += 160) {
+      // Subtle architectural vertical wall panels on back wall
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.045)";
+      ctx.lineWidth = 2;
+      for (let x = innerX + 64; x < CFG.WALL_RIGHT; x += 64) {
         ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x + 80, 110);
-        ctx.lineTo(x + 160, 0);
+        ctx.moveTo(x, CFG.CEILING_Y);
+        ctx.lineTo(x, 368);
         ctx.stroke();
       }
 
-      // Arena spotlights
-      const fixtures = [190, 480, 770];
-      fixtures.forEach(function (fx) {
-        ctx.fillStyle = "#2b3252";
-        ctx.fillRect(fx - 26, 0, 52, 10);
-        ctx.fillStyle = "rgba(255, 232, 185, 0.9)";
-        ctx.fillRect(fx - 20, 10, 40, 4);
+      // Clerestory gym windows letting warm sunset light in
+      const winY = 66;
+      const winH = 66;
+      const winW = 104;
+      const winStarts = [78, 224, 632, 778];
+      winStarts.forEach(function (wx) {
+        const sky = ctx.createLinearGradient(wx, winY, wx, winY + winH);
+        sky.addColorStop(0, "rgba(255, 198, 128, 0.28)");
+        sky.addColorStop(0.65, "rgba(255, 132, 72, 0.16)");
+        sky.addColorStop(1, "rgba(110, 75, 120, 0.12)");
+        ctx.fillStyle = sky;
+        ctx.fillRect(wx, winY, winW, winH);
 
-        const cone = ctx.createLinearGradient(fx, 14, fx, 290);
-        cone.addColorStop(0, "rgba(255, 224, 165, 0.09)");
-        cone.addColorStop(1, "rgba(255, 224, 165, 0)");
-        ctx.fillStyle = cone;
+        // Window frame & mullions
+        ctx.strokeStyle = "rgba(15, 22, 42, 0.72)";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(wx, winY, winW, winH);
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(fx - 20, 14);
-        ctx.lineTo(fx + 20, 14);
-        ctx.lineTo(fx + 140, 320);
-        ctx.lineTo(fx - 140, 320);
-        ctx.closePath();
-        ctx.fill();
+        ctx.moveTo(wx + winW * 0.5, winY);
+        ctx.lineTo(wx + winW * 0.5, winY + winH);
+        ctx.moveTo(wx, winY + winH * 0.5);
+        ctx.lineTo(wx + winW, winY + winH * 0.5);
+        ctx.stroke();
       });
 
-      // Mid-ground stadium wall / bleachers
-      ctx.fillStyle = "rgba(13, 17, 34, 0.55)";
-      ctx.fillRect(0, 380, CFG.WIDTH, 152);
-
-      // Bleacher steps
-      for (let row = 0; row < 4; row++) {
-        const y = 396 + row * 28;
-        ctx.fillStyle = row % 2 === 0 ? "rgba(255, 255, 255, 0.03)" : "rgba(0, 0, 0, 0.14)";
-        ctx.fillRect(0, y, CFG.WIDTH, 20);
+      // Overhead steel roof trusses / rafters
+      ctx.strokeStyle = "rgba(10, 15, 30, 0.55)";
+      ctx.lineWidth = 5;
+      for (let x = innerX; x < CFG.WALL_RIGHT; x += 152) {
+        ctx.beginPath();
+        ctx.moveTo(x, CFG.CEILING_Y);
+        ctx.lineTo(x + 76, 54);
+        ctx.lineTo(x + 152, CFG.CEILING_Y);
+        ctx.stroke();
       }
 
-      // Subtle animated wall light accents
-      const pulse = 0.08 + 0.04 * Math.sin(time * 2.2);
-      ctx.fillStyle = "rgba(255, 130, 45, " + pulse.toFixed(3) + ")";
-      ctx.fillRect(0, 376, CFG.WIDTH, 4);
+      // Arena spotlights & soft volumetric cones
+      const fixtures = [190, 480, 770];
+      fixtures.forEach(function (fx) {
+        const cone = ctx.createLinearGradient(fx, CFG.CEILING_Y + 8, fx, 340);
+        cone.addColorStop(0, "rgba(255, 228, 175, 0.12)");
+        cone.addColorStop(1, "rgba(255, 228, 175, 0)");
+        ctx.fillStyle = cone;
+        ctx.beginPath();
+        ctx.moveTo(fx - 20, CFG.CEILING_Y + 8);
+        ctx.lineTo(fx + 20, CFG.CEILING_Y + 8);
+        ctx.lineTo(fx + 148, 360);
+        ctx.lineTo(fx - 148, 360);
+        ctx.closePath();
+        ctx.fill();
 
-      // Large subtle wall court emblem
+        // Fixture housing mounted below ceiling
+        ctx.fillStyle = "#2b3556";
+        ctx.fillRect(fx - 26, CFG.CEILING_Y, 52, 8);
+        ctx.fillStyle = "#ffe8b6";
+        ctx.fillRect(fx - 19, CFG.CEILING_Y + 8, 38, 3.5);
+      });
+
+      // Back wall mounted center scoreboard panel (decorative)
+      const sbX = 404;
+      const sbY = 66;
+      const sbW = 152;
+      const sbH = 54;
+      ctx.fillStyle = "#0e1326";
+      ctx.fillRect(sbX, sbY, sbW, sbH);
+      ctx.strokeStyle = "rgba(255, 179, 71, 0.45)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(sbX, sbY, sbW, sbH);
+      ctx.fillStyle = "rgba(255, 195, 110, 0.8)";
+      ctx.font = "800 11px 'Segoe UI', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("COURT 01", sbX + sbW * 0.5, sbY + 20);
+      ctx.fillStyle = "rgba(255, 107, 53, 0.85)";
+      ctx.font = "800 17px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText("ARENA", sbX + sbW * 0.5, sbY + 41);
+
+      // Large subtle basketball emblem painted on the back wall
       ctx.save();
-      ctx.translate(455, 260);
-      ctx.strokeStyle = "rgba(255, 210, 150, 0.06)";
-      ctx.lineWidth = 3;
+      ctx.translate(480, 250);
+      ctx.strokeStyle = "rgba(255, 200, 130, 0.065)";
+      ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.arc(0, 0, 92, 0, Math.PI * 2);
+      ctx.arc(0, 0, 86, 0, Math.PI * 2);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(0, 0, 46, 0, Math.PI * 2);
+      ctx.arc(0, 0, 42, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-86, 0);
+      ctx.lineTo(86, 0);
       ctx.stroke();
       ctx.restore();
 
-      // Side boundary frames
-      ctx.fillStyle = "rgba(9, 13, 28, 0.65)";
-      ctx.fillRect(0, 0, CFG.WALL_LEFT, CFG.HEIGHT);
-      ctx.fillRect(CFG.WALL_RIGHT, 0, CFG.WIDTH - CFG.WALL_RIGHT, CFG.HEIGHT);
+      // Lower gym wainscot / bleachers wall strip
+      const wainscotY = 368;
+      const wainscotH = CFG.FLOOR_Y - wainscotY;
+      ctx.fillStyle = "#171f38";
+      ctx.fillRect(innerX, wainscotY, innerW, wainscotH);
+
+      // Warm accent horizontal trim stripe
+      const pulse = 0.22 + 0.08 * Math.sin(time * 2.2);
+      ctx.fillStyle = "rgba(255, 122, 24, " + pulse.toFixed(3) + ")";
+      ctx.fillRect(innerX, wainscotY - 4, innerW, 4);
+      ctx.fillStyle = "rgba(255, 232, 195, 0.16)";
+      ctx.fillRect(innerX, wainscotY, innerW, 2);
+
+      // Recessed bleacher tiers on lower back wall
+      for (let row = 0; row < 4; row++) {
+        const y = wainscotY + 14 + row * 32;
+        ctx.fillStyle = row % 2 === 0 ? "rgba(255, 255, 255, 0.04)" : "rgba(0, 0, 0, 0.2)";
+        ctx.fillRect(innerX + 12, y, innerW - 24, 20);
+        ctx.fillStyle = "rgba(255, 205, 145, 0.05)";
+        ctx.fillRect(innerX + 12, y, innerW - 24, 2);
+      }
+
+      // Baseboard trim meeting the court floor
+      ctx.fillStyle = "#0e1324";
+      ctx.fillRect(innerX, CFG.FLOOR_Y - 12, innerW, 12);
+      ctx.fillStyle = "rgba(255, 179, 71, 0.28)";
+      ctx.fillRect(innerX, CFG.FLOOR_Y - 12, innerW, 2);
     }
 
     drawCourt(ctx, ball) {
-      const floorH = CFG.HEIGHT - CFG.FLOOR_Y;
+      const floorY = CFG.FLOOR_Y;
+      const floorH = CFG.HEIGHT - floorY;
 
-      // Hardwood base
-      const wood = ctx.createLinearGradient(0, CFG.FLOOR_Y, 0, CFG.HEIGHT);
-      wood.addColorStop(0, "#c87e3c");
-      wood.addColorStop(0.2, "#b56c2f");
-      wood.addColorStop(1, "#7d4519");
+      // Rich polished maple hardwood base
+      const wood = ctx.createLinearGradient(0, floorY, 0, CFG.HEIGHT);
+      wood.addColorStop(0, "#d78c43");
+      wood.addColorStop(0.22, "#c2742f");
+      wood.addColorStop(0.65, "#a65b22");
+      wood.addColorStop(1, "#7b3f15");
       ctx.fillStyle = wood;
-      ctx.fillRect(0, CFG.FLOOR_Y, CFG.WIDTH, floorH);
+      ctx.fillRect(CFG.WALL_LEFT, floorY, CFG.WALL_RIGHT - CFG.WALL_LEFT, floorH);
 
-      // Subtle wood plank lines
-      ctx.strokeStyle = "rgba(65, 30, 8, 0.25)";
-      ctx.lineWidth = 1.5;
-      for (let y = CFG.FLOOR_Y + 14; y < CFG.HEIGHT; y += 16) {
+      // Staggered wood plank seams with subtle tone variations
+      const plankRows = 5;
+      const rowH = floorH / plankRows;
+      for (let r = 0; r < plankRows; r++) {
+        const y = floorY + r * rowH;
+        const offset = (r % 2) * 44;
+
+        // Alternate subtle plank brightness
+        for (let x = CFG.WALL_LEFT - 44; x < CFG.WALL_RIGHT; x += 88) {
+          const px = Math.max(CFG.WALL_LEFT, x + offset);
+          const pw = Math.min(CFG.WALL_RIGHT, x + offset + 88) - px;
+          if (pw <= 0) continue;
+
+          const tone = ((r * 7 + Math.round(x / 88) * 3) % 4) * 0.025;
+          ctx.fillStyle =
+            tone > 0.04
+              ? "rgba(255, 224, 178, " + (tone - 0.02).toFixed(3) + ")"
+              : "rgba(58, 26, 6, " + (0.04 + tone).toFixed(3) + ")";
+          ctx.fillRect(px, y, pw, rowH);
+
+          // Vertical plank butt joint
+          ctx.strokeStyle = "rgba(65, 28, 6, 0.28)";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(px, y);
+          ctx.lineTo(px, y + rowH);
+          ctx.stroke();
+        }
+
+        // Horizontal plank line
+        ctx.strokeStyle = "rgba(65, 28, 6, 0.3)";
+        ctx.lineWidth = 1.25;
         ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(CFG.WIDTH, y);
+        ctx.moveTo(CFG.WALL_LEFT, y);
+        ctx.lineTo(CFG.WALL_RIGHT, y);
         ctx.stroke();
       }
-      for (let i = 0; i < 14; i++) {
-        const x = i * 74 + 18;
-        ctx.beginPath();
-        ctx.moveTo(x, CFG.FLOOR_Y);
-        ctx.lineTo(x + (i % 2 === 0 ? 12 : -10), CFG.HEIGHT);
-        ctx.stroke();
-      }
 
-      // Highlight top lip of court floor
-      ctx.fillStyle = "rgba(255, 224, 178, 0.45)";
-      ctx.fillRect(0, CFG.FLOOR_Y, CFG.WIDTH, 3);
+      // Glossy court sheen reflection from overhead lights
+      const sheen = ctx.createLinearGradient(0, floorY, 0, floorY + 34);
+      sheen.addColorStop(0, "rgba(255, 238, 204, 0.24)");
+      sheen.addColorStop(1, "rgba(255, 238, 204, 0)");
+      ctx.fillStyle = sheen;
+      ctx.fillRect(CFG.WALL_LEFT, floorY, CFG.WALL_RIGHT - CFG.WALL_LEFT, 34);
 
-      // Painted court lines
-      ctx.strokeStyle = "rgba(255, 245, 225, 0.72)";
-      ctx.lineWidth = 4;
+      // Painted court key / lane on hoop side
+      const paintX = 635;
+      const paintW = CFG.WALL_RIGHT - paintX - 24;
+      ctx.fillStyle = "rgba(204, 62, 18, 0.48)";
+      ctx.fillRect(paintX, floorY + 3, paintW, 42);
+      ctx.strokeStyle = "rgba(255, 248, 234, 0.85)";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(paintX, floorY + 3, paintW, 42);
+
+      // Crisp white top baseline / court edge line
+      ctx.fillStyle = "rgba(255, 248, 232, 0.92)";
+      ctx.fillRect(CFG.WALL_LEFT, floorY, CFG.WALL_RIGHT - CFG.WALL_LEFT, 4);
+
+      // Center court line tick & shooter's zone ticks
+      ctx.fillStyle = "rgba(255, 248, 232, 0.8)";
+      ctx.fillRect(478, floorY, 4, 34); // half-court line
+      ctx.fillRect(360, floorY, 3, 24); // launch-zone limit tick
+      ctx.fillRect(135, floorY, 3, 24); // launch-zone start tick
+
+      // Painted center-court ellipse marker
+      ctx.strokeStyle = "rgba(255, 248, 232, 0.65)";
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(CFG.WALL_LEFT, CFG.FLOOR_Y + 2);
-      ctx.lineTo(CFG.WALL_RIGHT, CFG.FLOOR_Y + 2);
+      ctx.ellipse(480, floorY + 26, 46, 12, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Right key / paint accent
-      ctx.fillStyle = "rgba(214, 79, 26, 0.32)";
-      ctx.fillRect(650, CFG.FLOOR_Y + 3, 270, 26);
-
-      // Subtle court markings
-      ctx.fillStyle = "rgba(255, 245, 225, 0.65)";
-      ctx.fillRect(360, CFG.FLOOR_Y + 2, 5, 24);
-      ctx.fillRect(650, CFG.FLOOR_Y + 2, 5, 26);
+      // Floor front-edge trim (bottom border)
+      ctx.fillStyle = "#3a1e0b";
+      ctx.fillRect(0, CFG.HEIGHT - 12, CFG.WIDTH, 12);
+      ctx.fillStyle = "rgba(255, 195, 125, 0.2)";
+      ctx.fillRect(0, CFG.HEIGHT - 12, CFG.WIDTH, 2);
 
       // Soft ambient light reflection of ball near floor
-      const dist = Math.max(0, CFG.FLOOR_Y - (ball.y + ball.r));
-      if (dist < 180) {
-        const alpha = (1 - dist / 180) * 0.2;
+      const dist = Math.max(0, floorY - (ball.y + ball.r));
+      if (dist < 190) {
+        const alpha = (1 - dist / 190) * 0.22;
         const refl = ctx.createRadialGradient(
           ball.x,
-          CFG.FLOOR_Y + 14,
+          floorY + 18,
           4,
           ball.x,
-          CFG.FLOOR_Y + 14,
-          48
+          floorY + 18,
+          52
         );
-        refl.addColorStop(0, "rgba(255, 160, 70, " + alpha.toFixed(3) + ")");
-        refl.addColorStop(1, "rgba(255, 160, 70, 0)");
+        refl.addColorStop(0, "rgba(255, 165, 75, " + alpha.toFixed(3) + ")");
+        refl.addColorStop(1, "rgba(255, 165, 75, 0)");
         ctx.fillStyle = refl;
-        ctx.fillRect(ball.x - 50, CFG.FLOOR_Y, 100, 32);
+        ctx.fillRect(ball.x - 56, floorY, 112, 38);
       }
+    }
+
+    drawWalls(ctx) {
+      // Top ceiling structural beam
+      const ceilGrad = ctx.createLinearGradient(0, 0, 0, CFG.CEILING_Y);
+      ceilGrad.addColorStop(0, "#0b0f1e");
+      ceilGrad.addColorStop(1, "#1e2744");
+      ctx.fillStyle = ceilGrad;
+      ctx.fillRect(0, 0, CFG.WIDTH, CFG.CEILING_Y);
+      ctx.fillStyle = "rgba(255, 200, 130, 0.22)";
+      ctx.fillRect(CFG.WALL_LEFT, CFG.CEILING_Y - 2, CFG.WALL_RIGHT - CFG.WALL_LEFT, 2);
+
+      // Left solid gym wall + protective padding strip
+      const leftGrad = ctx.createLinearGradient(0, 0, CFG.WALL_LEFT, 0);
+      leftGrad.addColorStop(0, "#0a0e1c");
+      leftGrad.addColorStop(0.7, "#1a233d");
+      leftGrad.addColorStop(1, "#2d3a5e");
+      ctx.fillStyle = leftGrad;
+      ctx.fillRect(0, 0, CFG.WALL_LEFT, CFG.HEIGHT - 12);
+
+      // Right solid gym wall + protective padding strip
+      const rightGrad = ctx.createLinearGradient(CFG.WALL_RIGHT, 0, CFG.WIDTH, 0);
+      rightGrad.addColorStop(0, "#2d3a5e");
+      rightGrad.addColorStop(0.3, "#1a233d");
+      rightGrad.addColorStop(1, "#0a0e1c");
+      ctx.fillStyle = rightGrad;
+      ctx.fillRect(CFG.WALL_RIGHT, 0, CFG.WIDTH - CFG.WALL_RIGHT, CFG.HEIGHT - 12);
+
+      // Segmented orange-navy wall pads near player/hoop bounce height
+      const padTop = 300;
+      const padBottom = CFG.FLOOR_Y;
+      const padCount = 4;
+      const padH = (padBottom - padTop) / padCount;
+      for (let i = 0; i < padCount; i++) {
+        const y = padTop + i * padH;
+        const padColor = i % 2 === 0 ? "#c84b18" : "#223156";
+        // Left pad
+        ctx.fillStyle = padColor;
+        ctx.fillRect(4, y + 2, CFG.WALL_LEFT - 6, padH - 4);
+        // Right pad
+        ctx.fillRect(CFG.WALL_RIGHT + 2, y + 2, CFG.WIDTH - CFG.WALL_RIGHT - 6, padH - 4);
+      }
+
+      // Crisp inner wall edge highlights showing bounce boundary
+      ctx.fillStyle = "rgba(255, 214, 158, 0.35)";
+      ctx.fillRect(CFG.WALL_LEFT - 2, CFG.CEILING_Y, 2, CFG.FLOOR_Y - CFG.CEILING_Y);
+      ctx.fillRect(CFG.WALL_RIGHT, CFG.CEILING_Y, 2, CFG.FLOOR_Y - CFG.CEILING_Y);
     }
 
     drawHoopBack(ctx, hoop, netWave, rimFlash) {
