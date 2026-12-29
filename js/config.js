@@ -77,6 +77,8 @@
     ARCADE_TIME: 60,
     CLASSIC_LIVES: 5,
     LEVEL_MAX_SHOTS: 10,
+    LEVEL_2_TIME: 30,
+    LEVEL_2_SHOTS: 8,
 
     // Scoring
     SCORE_BASE: 2,

@@ -686,8 +686,11 @@
           this.levelStep = 3;
           this.levelNumber = 2;
           this.level2Targets = { left: false, right: false };
-          this.shotsRemaining = CFG.LEVEL_MAX_SHOTS;
-          this.addCallout(CFG.WIDTH * 0.5, 168, "LEVEL 2 UNLOCKED!", "Hit BOTH hoops with rebounds", "#5cf2ff");
+          this.shotsRemaining = CFG.LEVEL_2_SHOTS;
+          this.timeLeft = CFG.LEVEL_2_TIME;
+          this.lastWholeSecond = CFG.LEVEL_2_TIME;
+          this.challengeSpeedMult = 1.0;
+          this.addCallout(CFG.WIDTH * 0.5, 168, "LEVEL 2 UNLOCKED!", "30s • 8 shots • Hit BOTH hoops", "#5cf2ff");
         }
       } else if (this.levelNumber === 2) {
         if (isReboundShot) {
@@ -695,7 +698,10 @@
             this.level2Targets[side] = true;
             const doneCount = (this.level2Targets.left ? 1 : 0) + (this.level2Targets.right ? 1 : 0);
             if (doneCount === 1) {
-              this.addCallout(CFG.WIDTH * 0.5, 168, side.toUpperCase() + " TARGET HIT!", "Now rebound the other hoop", "#5ef0aa");
+              // Increase challenge speed & enable moving hoops for the final target
+              this.challengeSpeedMult = 1.45;
+              this.hoopMoving = true;
+              this.addCallout(CFG.WIDTH * 0.5, 168, side.toUpperCase() + " TARGET HIT!", "Speed UP! Rebound the other hoop", "#5ef0aa");
             } else if (doneCount === 2) {
               this.addCallout(CFG.WIDTH * 0.5, 168, "LEVEL 2 COMPLETE!", "Dual rebound master!", "#ffe066");
               this.spawnConfetti(CFG.WIDTH * 0.5, 220, 40);
@@ -920,23 +926,24 @@
 
       // Update moving obstacles & hazards (active in Level 2 or after Level 1 tutorial)
       const moversActive = this.levelNumber >= 2 || this.levelStep >= 3;
+      const spdMult = this.challengeSpeedMult || 1.0;
       if (moversActive) {
         for (let i = 0; i < this.movingObstacles.length; i++) {
           const m = this.movingObstacles[i];
-          m.x = m.baseX + Math.sin(this.time * m.speed + m.phase) * m.ampX;
-          m.y = m.baseY + Math.sin(this.time * m.speed + m.phase) * m.ampY;
+          m.x = m.baseX + Math.sin(this.time * m.speed * spdMult + m.phase) * m.ampX;
+          m.y = m.baseY + Math.sin(this.time * m.speed * spdMult + m.phase) * m.ampY;
         }
         for (let j = 0; j < this.hazards.length; j++) {
           const hz = this.hazards[j];
-          hz.x = hz.baseX + Math.sin(this.time * hz.speed + hz.phase) * hz.ampX;
-          hz.y = hz.baseY + Math.sin(this.time * hz.speed + hz.phase) * hz.ampY;
+          hz.x = hz.baseX + Math.sin(this.time * hz.speed * spdMult + hz.phase) * hz.ampX;
+          hz.y = hz.baseY + Math.sin(this.time * hz.speed * spdMult + hz.phase) * hz.ampY;
         }
       }
 
       if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
 
-      // Arcade countdown
-      if (this.phase === "playing" && this.mode === "arcade") {
+      // Arcade or Level 2 countdown timer
+      if (this.phase === "playing" && (this.mode === "arcade" || this.levelNumber === 2)) {
         this.timeLeft = Math.max(0, this.timeLeft - dt);
         const whole = Math.ceil(this.timeLeft);
         if (whole !== this.lastWholeSecond) {
@@ -947,7 +954,7 @@
           this.syncUI();
         }
         if (this.timeLeft <= 0) {
-          this.endGame("Final Buzzer");
+          this.endGame(this.levelNumber === 2 ? "Time's Up!" : "Final Buzzer");
         }
       }
 
@@ -1143,7 +1150,14 @@
           if (!this.ball.scoredThisShot && this.phase === "playing") {
             this.handleMiss();
           }
-          if (this.phase === "playing") {
+          if (
+            this.phase === "playing" &&
+            this.levelNumber === 2 &&
+            this.shotsRemaining <= 0 &&
+            !(this.level2Targets.left && this.level2Targets.right)
+          ) {
+            this.endGame("Out of Shots");
+          } else if (this.phase === "playing") {
             this.resetBall(this.mode !== "free");
           }
         }
