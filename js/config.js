@@ -82,6 +82,57 @@
     SCORE_SWISH_BONUS: 1,
     SCORE_BANK_BONUS: 1,
     SCORE_BOUNCE_BONUS: 2,
+    SCORE_OBSTACLE_BONUS: 2,
+
+    // Static rebound obstacles (angled deflectors & round bumpers for trick shots)
+    OBSTACLES: [
+      {
+        id: "corner_left",
+        type: "panel",
+        x: 112,
+        y: 88,
+        w: 96,
+        h: 16,
+        angle: -0.52,       // angled to deflect high shots down toward left hoop
+        restitution: 0.9
+      },
+      {
+        id: "corner_right",
+        type: "panel",
+        x: 848,
+        y: 88,
+        w: 96,
+        h: 16,
+        angle: 0.52,        // angled to deflect high shots down toward right hoop
+        restitution: 0.9
+      },
+      {
+        id: "top_center",
+        type: "panel",
+        x: 480,
+        y: 62,
+        w: 116,
+        h: 16,
+        angle: 0,           // overhead bank board for high-arc trick shots
+        restitution: 0.92
+      },
+      {
+        id: "bumper_left",
+        type: "bumper",
+        x: 310,
+        y: 410,
+        r: 20,
+        restitution: 1.05   // lively pinball-style rebound bumper
+      },
+      {
+        id: "bumper_right",
+        type: "bumper",
+        x: 650,
+        y: 410,
+        r: 20,
+        restitution: 1.05
+      }
+    ],
 
     // Modes
     MODES: {

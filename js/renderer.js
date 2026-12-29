@@ -142,6 +142,11 @@
       this.drawCourt(ctx, state.ball, state.player, inThreeZone);
       this.drawWalls(ctx);
 
+      // Static rebound obstacles (angled deflectors & round bumpers)
+      if (state.obstacles && state.obstacles.length) {
+        this.drawObstacles(ctx, state.obstacles, state.obstacleFlashes || {}, state.time);
+      }
+
       // Draw back layer of all hoops (backboards, stanchions, scoring zones, rear nets)
       for (let i = 0; i < hoops.length; i++) {
         const h = hoops[i];
@@ -531,6 +536,97 @@
       ctx.fillStyle = "rgba(255, 214, 158, 0.35)";
       ctx.fillRect(CFG.WALL_LEFT - 2, CFG.CEILING_Y, 2, CFG.FLOOR_Y - CFG.CEILING_Y);
       ctx.fillRect(CFG.WALL_RIGHT, CFG.CEILING_Y, 2, CFG.FLOOR_Y - CFG.CEILING_Y);
+    }
+
+    drawObstacles(ctx, obstacles, flashes, time) {
+      for (let i = 0; i < obstacles.length; i++) {
+        const obs = obstacles[i];
+        const flash = flashes[obs.id] || 0;
+        const glow = flash > 0 ? Math.min(1, flash / 0.28) : 0;
+
+        ctx.save();
+        ctx.translate(obs.x, obs.y);
+
+        if (obs.type === "bumper") {
+          // Subtle pulsing halo around round rebound bumper
+          const pulse = 0.14 + 0.06 * Math.sin((time || 0) * 3.5 + i);
+          ctx.fillStyle =
+            glow > 0
+              ? "rgba(80, 240, 255, " + (0.25 + glow * 0.4).toFixed(3) + ")"
+              : "rgba(69, 200, 255, " + pulse.toFixed(3) + ")";
+          ctx.beginPath();
+          ctx.arc(0, 0, obs.r + 7 + glow * 6, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Outer rubber bumper ring
+          const ringGrad = ctx.createRadialGradient(-obs.r * 0.3, -obs.r * 0.3, 2, 0, 0, obs.r);
+          ringGrad.addColorStop(0, glow > 0 ? "#c8fbff" : "#56d6ff");
+          ringGrad.addColorStop(0.55, glow > 0 ? "#24d3ee" : "#1c80b8");
+          ringGrad.addColorStop(1, "#103252");
+          ctx.fillStyle = ringGrad;
+          ctx.strokeStyle = glow > 0 ? "#ffffff" : "#98ecff";
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(0, 0, obs.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Inner recessed concentric chevron ring
+          ctx.strokeStyle = "rgba(11, 24, 42, 0.72)";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(0, 0, obs.r * 0.56, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Center rebound cap
+          ctx.fillStyle = glow > 0 ? "#ffe066" : "#ff8c28";
+          ctx.beginPath();
+          ctx.arc(0, 0, obs.r * 0.3, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Angled rectangular rebound deflector panel
+          ctx.rotate(obs.angle || 0);
+          const hw = obs.w * 0.5;
+          const hh = obs.h * 0.5;
+
+          // Subtle mounting bolt glow
+          if (glow > 0) {
+            ctx.shadowColor = "#4ce8ff";
+            ctx.shadowBlur = 16 * glow;
+          }
+
+          // Steel frame body
+          const panelGrad = ctx.createLinearGradient(0, -hh, 0, hh);
+          panelGrad.addColorStop(0, glow > 0 ? "#b8f7ff" : "#44c2e8");
+          panelGrad.addColorStop(0.42, "#1c3658");
+          panelGrad.addColorStop(1, glow > 0 ? "#7fefff" : "#ff8c28");
+          ctx.fillStyle = panelGrad;
+          ctx.strokeStyle = glow > 0 ? "#ffffff" : "#111a2e";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.roundRect(-hw, -hh, obs.w, obs.h, 6);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.shadowBlur = 0;
+
+          // Directional hazard / rebound stripes along panel center
+          ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+          for (let sx = -hw + 14; sx < hw - 12; sx += 18) {
+            ctx.fillRect(sx, -2.5, 9, 5);
+          }
+
+          // Corner mounting bolts
+          ctx.fillStyle = "#dbeafe";
+          [-hw + 8, hw - 8].forEach(function (bx) {
+            ctx.beginPath();
+            ctx.arc(bx, 0, 2.6, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
+
+        ctx.restore();
+      }
     }
 
     drawHoopBack(ctx, hoop, netWave, rimFlash, scoreFlash, isTarget, inThreeZone, time) {

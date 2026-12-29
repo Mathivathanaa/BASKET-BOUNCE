@@ -77,6 +77,8 @@
       };
       this.rimFlashes = { left: 0, right: 0 };
       this.scoreFlashes = { left: 0, right: 0 };
+      this.obstacles = CFG.OBSTACLES;
+      this.obstacleFlashes = {};
       this.shotOriginX = CFG.PLAYER_SPAWN_X;
       this.shakeTime = 0;
       this.shakePower = 0;
@@ -128,7 +130,8 @@
         scoredThisShot: false,
         hitRim: false,
         hitBoard: false,
-        hitFloor: false
+        hitFloor: false,
+        hitObstacle: false
       };
     }
 
@@ -201,6 +204,7 @@
       };
       this.rimFlashes = { left: 0, right: 0 };
       this.scoreFlashes = { left: 0, right: 0 };
+      this.obstacleFlashes = {};
 
       this.particles = [];
       this.callouts = [];
@@ -576,9 +580,10 @@
         this.bestStreak = this.streak;
       }
 
-      const isSwish = !this.ball.hitRim && !this.ball.hitBoard;
+      const isSwish = !this.ball.hitRim && !this.ball.hitBoard && !this.ball.hitObstacle;
       const isBounce = this.ball.hitFloor;
-      const isBank = this.ball.hitBoard && !isBounce;
+      const isObstacle = this.ball.hitObstacle;
+      const isBank = this.ball.hitBoard && !isBounce && !isObstacle;
       const isThree =
         this.shotOriginX >= CFG.THREE_PT_LEFT_X && this.shotOriginX <= CFG.THREE_PT_RIGHT_X;
 
@@ -587,7 +592,12 @@
       let color = isThree ? "#ffe066" : "#ffd080";
       const subParts = [];
 
-      if (isBounce) {
+      if (isObstacle) {
+        points += CFG.SCORE_OBSTACLE_BONUS;
+        label = isBounce ? "MEGA BOUNCE!" : "RICOCHET!";
+        color = "#5cf2ff";
+        this.bounceShots += 1;
+      } else if (isBounce) {
         points += CFG.SCORE_BOUNCE_BONUS;
         label = "BOUNCE!";
         color = "#54f0b0";
@@ -814,6 +824,13 @@
         }
       }, this);
 
+      Object.keys(this.obstacleFlashes).forEach(function (id) {
+        this.obstacleFlashes[id] = Math.max(0, this.obstacleFlashes[id] - dt);
+        if (this.obstacleFlashes[id] === 0) {
+          delete this.obstacleFlashes[id];
+        }
+      }, this);
+
       if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
 
       // Arcade countdown
@@ -871,7 +888,7 @@
       // Ball physics update
       if (this.ball.inFlight) {
         this.ball.flightTime += dt;
-        const events = Physics.stepBall(this.ball, this.hoops, dt, this.player);
+        const events = Physics.stepBall(this.ball, this.hoops, dt, this.player, this.obstacles);
 
         // Smooth elastic spring recovery for impact squash & stretch
         if (this.ball.squash > 0.002) {
@@ -939,6 +956,27 @@
           }
           if (events.rimImpact > 280) {
             this.triggerShake(2.2, 0.12);
+          }
+        }
+        if (events.obstacleImpact > 0) {
+          this.ball.hitObstacle = true;
+          this.ball.bounceCount += 1;
+          if (events.hitObstacleId) {
+            this.obstacleFlashes[events.hitObstacleId] = 0.28;
+          }
+          this.sound.playBumper(Math.min(1, events.obstacleImpact / 540));
+          if (events.strongestImpact && events.obstacleImpact > 140) {
+            this.spawnSparks(
+              events.strongestImpact.x,
+              events.strongestImpact.y,
+              events.strongestImpact.nx,
+              events.strongestImpact.ny,
+              8,
+              "#6ff4ff"
+            );
+          }
+          if (events.obstacleImpact > 340) {
+            this.triggerShake(2.6, 0.14);
           }
         }
         if (events.playerImpact > 120) {
@@ -1016,6 +1054,8 @@
         ball: this.ball,
         hoop: this.hoop,
         hoops: this.hoops,
+        obstacles: this.obstacles,
+        obstacleFlashes: this.obstacleFlashes,
         netWaves: this.netWaves,
         rimFlashes: this.rimFlashes,
         scoreFlashes: this.scoreFlashes,

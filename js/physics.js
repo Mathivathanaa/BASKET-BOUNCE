@@ -211,14 +211,93 @@
     return null;
   }
 
-  function stepBall(ball, hoopOrHoops, dt, player) {
+  /**
+   * Resolves ball collision against a rotated rectangular panel (OBB).
+   */
+  function resolveCircleRotatedRect(ball, panel, restitution) {
+    const cos = Math.cos(-panel.angle);
+    const sin = Math.sin(-panel.angle);
+    const dx = ball.x - panel.x;
+    const dy = ball.y - panel.y;
+
+    // Transform ball center into panel local space
+    const localX = dx * cos - dy * sin;
+    const localY = dx * sin + dy * cos;
+    const halfW = panel.w * 0.5;
+    const halfH = panel.h * 0.5;
+
+    const closestX = Math.max(-halfW, Math.min(localX, halfW));
+    const closestY = Math.max(-halfH, Math.min(localY, halfH));
+    const diffX = localX - closestX;
+    const diffY = localY - closestY;
+    const distSq = diffX * diffX + diffY * diffY;
+
+    if (distSq >= ball.r * ball.r) {
+      return null;
+    }
+
+    let lnx = 0;
+    let lny = 0;
+    let overlap = 0;
+    if (distSq > 0.0001) {
+      const dist = Math.sqrt(distSq);
+      lnx = diffX / dist;
+      lny = diffY / dist;
+      overlap = ball.r - dist;
+    } else {
+      lny = localY >= 0 ? 1 : -1;
+      overlap = halfH - Math.abs(localY) + ball.r;
+    }
+
+    // Rotate normal and contact point back into world space
+    const cosW = Math.cos(panel.angle);
+    const sinW = Math.sin(panel.angle);
+    const nx = lnx * cosW - lny * sinW;
+    const ny = lnx * sinW + lny * cosW;
+    const contactX = panel.x + (closestX * cosW - closestY * sinW);
+    const contactY = panel.y + (closestX * sinW + closestY * cosW);
+
+    ball.x += nx * overlap;
+    ball.y += ny * overlap;
+
+    const vn = ball.vx * nx + ball.vy * ny;
+    if (vn < 0) {
+      const impact = -vn;
+      ball.vx -= (1 + restitution) * vn * nx;
+      ball.vy -= (1 + restitution) * vn * ny;
+
+      // Subtle tangent spin transfer off deflector rubber face
+      const tx = -ny;
+      const ty = nx;
+      const vt = ball.vx * tx + ball.vy * ty;
+      const slip = vt - ball.spin * ball.r;
+      ball.vx -= slip * 0.1 * tx;
+      ball.vy -= slip * 0.1 * ty;
+      ball.spin += (slip / ball.r) * 0.25;
+
+      return {
+        impact: impact,
+        nx: nx,
+        ny: ny,
+        x: contactX,
+        y: contactY,
+        surface: "obstacle"
+      };
+    }
+    return null;
+  }
+
+  function stepBall(ball, hoopOrHoops, dt, player, obstacles) {
     const hoops = Array.isArray(hoopOrHoops) ? hoopOrHoops : [hoopOrHoops];
+    const staticObstacles = Array.isArray(obstacles) ? obstacles : [];
     const events = {
       floorImpact: 0,
       wallImpact: 0,
       boardImpact: 0,
       rimImpact: 0,
       playerImpact: 0,
+      obstacleImpact: 0,
+      hitObstacleId: null,
       strongestImpact: null,
       scored: false,
       scoredHoopSide: null,
@@ -406,6 +485,23 @@
           ball.vx *= 0.72;
           ball.vy *= 0.88;
           ball.spin *= 0.6;
+        }
+      }
+
+      // Static rebound obstacles (angled deflectors & round bumpers)
+      for (let k = 0; k < staticObstacles.length; k++) {
+        const obs = staticObstacles[k];
+        const obsHit =
+          obs.type === "bumper"
+            ? resolveCirclePoint(ball, obs.x, obs.y, obs.r, obs.restitution)
+            : resolveCircleRotatedRect(ball, obs, obs.restitution);
+        if (obsHit) {
+          obsHit.surface = "obstacle";
+          if (obsHit.impact > events.obstacleImpact) {
+            events.obstacleImpact = obsHit.impact;
+            events.hitObstacleId = obs.id;
+          }
+          recordImpact(obsHit);
         }
       }
 
