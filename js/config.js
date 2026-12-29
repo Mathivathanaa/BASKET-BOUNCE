@@ -110,7 +110,7 @@
         id: "top_center",
         type: "panel",
         x: 480,
-        y: 62,
+        y: 44,
         w: 116,
         h: 16,
         angle: 0,           // overhead bank board for high-arc trick shots
@@ -119,16 +119,16 @@
       {
         id: "bumper_left",
         type: "bumper",
-        x: 310,
-        y: 410,
+        x: 248,
+        y: 428,
         r: 20,
         restitution: 1.05   // lively pinball-style rebound bumper
       },
       {
         id: "bumper_right",
         type: "bumper",
-        x: 650,
-        y: 410,
+        x: 712,
+        y: 428,
         r: 20,
         restitution: 1.05
       }
