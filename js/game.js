@@ -105,6 +105,7 @@
       this.levelNumber = 1;
       this.shotsRemaining = CFG.LEVEL_MAX_SHOTS;
       this.levelStep = 1; // Level 1 two-step rebound tutorial: 1 -> 2 -> 3 (done)
+      this.level2Targets = { left: false, right: false };
       this.debugPhysics = false; // Toggle live vectors with P key
 
       this.bindEvents();
@@ -215,6 +216,7 @@
       this.levelNumber = 1;
       this.shotsRemaining = CFG.LEVEL_MAX_SHOTS;
       this.levelStep = 1;
+      this.level2Targets = { left: false, right: false };
 
       this.particles = [];
       this.callouts = [];
@@ -663,13 +665,34 @@
 
       this.addCallout(scoredHoop.centerX, scoredHoop.rimY - 56, label, subParts.join("  •  "), color);
 
-      // Advance Level 1 two-step rebound tutorial
-      if (this.levelStep === 1 && (isBank || isObstacle || isBounce || this.shotsMade >= 1)) {
-        this.levelStep = 2;
-        this.addCallout(CFG.WIDTH * 0.5, 168, "STEP 1 CLEAR!", "Now try an obstacle rebound", "#ffd080");
-      } else if (this.levelStep === 2 && (isObstacle || isBounce || this.shotsMade >= 2)) {
-        this.levelStep = 3;
-        this.addCallout(CFG.WIDTH * 0.5, 168, "LEVEL 1 COMPLETE!", "Rebounds mastered!", "#5cf2ff");
+      // Level 1 -> Level 2 progression (two simultaneous rebound targets)
+      const isReboundShot = isBank || isObstacle || isBounce || isWall;
+      if (this.levelNumber === 1) {
+        if (this.levelStep === 1 && (isReboundShot || this.shotsMade >= 1)) {
+          this.levelStep = 2;
+          this.addCallout(CFG.WIDTH * 0.5, 168, "STEP 1 CLEAR!", "Now try an obstacle rebound", "#ffd080");
+        } else if (this.levelStep === 2 && (isObstacle || isBounce || this.shotsMade >= 2)) {
+          this.levelStep = 3;
+          this.levelNumber = 2;
+          this.level2Targets = { left: false, right: false };
+          this.shotsRemaining = CFG.LEVEL_MAX_SHOTS;
+          this.addCallout(CFG.WIDTH * 0.5, 168, "LEVEL 2 UNLOCKED!", "Hit BOTH hoops with rebounds", "#5cf2ff");
+        }
+      } else if (this.levelNumber === 2) {
+        if (isReboundShot) {
+          if (!this.level2Targets[side]) {
+            this.level2Targets[side] = true;
+            const doneCount = (this.level2Targets.left ? 1 : 0) + (this.level2Targets.right ? 1 : 0);
+            if (doneCount === 1) {
+              this.addCallout(CFG.WIDTH * 0.5, 168, side.toUpperCase() + " TARGET HIT!", "Now rebound the other hoop", "#5ef0aa");
+            } else if (doneCount === 2) {
+              this.addCallout(CFG.WIDTH * 0.5, 168, "LEVEL 2 COMPLETE!", "Dual rebound master!", "#ffe066");
+              this.spawnConfetti(CFG.WIDTH * 0.5, 220, 40);
+            }
+          }
+        } else if (!this.level2Targets[side]) {
+          this.addCallout(CFG.WIDTH * 0.5, 168, "REBOUND NEEDED!", "Bank, wall, floor, or obstacle shot", "#ffb347");
+        }
       }
 
       // Flip active target hoop to the opposite end for fun full-court action
@@ -806,6 +829,9 @@
           statusText = "GAME OVER";
         } else if (this.ball.inFlight) {
           statusText = "SHOT!";
+        } else if (this.levelNumber === 2) {
+          const hit = (this.level2Targets.left ? 1 : 0) + (this.level2Targets.right ? 1 : 0);
+          statusText = hit >= 2 ? "LVL 2 DONE" : "LVL 2 " + hit + "/2";
         } else if (this.levelStep === 1) {
           statusText = "STEP 1/2";
         } else if (this.levelStep === 2) {
@@ -1119,7 +1145,9 @@
         aiming: this.aiming,
         charging: this.player.charging,
         aimData: this.aimData,
+        levelNumber: this.levelNumber,
         levelStep: this.levelStep,
+        level2Targets: this.level2Targets,
         debugPhysics: this.debugPhysics
       });
 

@@ -199,8 +199,10 @@
       this.drawParticles(ctx, state.particles);
       this.drawCallouts(ctx, state.callouts);
 
-      // Optional Level 1 two-step rebound tutorial guide
-      if (state.phase === "playing" && state.levelStep && state.levelStep <= 2) {
+      // Optional Level 1 two-step rebound tutorial guide or Level 2 dual target HUD
+      if (state.phase === "playing" && state.levelNumber === 2 && state.level2Targets) {
+        this.drawLevel2Guide(ctx, state.hoops, state.level2Targets, state.time);
+      } else if (state.phase === "playing" && state.levelStep && state.levelStep <= 2) {
         this.drawLevelGuide(ctx, state.levelStep, state.hoop, state.obstacles, state.time);
       }
 
@@ -1314,6 +1316,56 @@
         }
         ctx.restore();
       }
+    }
+
+    drawLevel2Guide(ctx, hoops, targets, time) {
+      const pulse = 0.55 + 0.45 * Math.sin((time || 0) * 5);
+      const leftDone = !!targets.left;
+      const rightDone = !!targets.right;
+      const bothDone = leftDone && rightDone;
+
+      ctx.save();
+      // Top-center compact Level 2 dual-target banner
+      const pillW = 368;
+      const pillH = 44;
+      const px = (CFG.WIDTH - pillW) * 0.5;
+      const py = 104;
+
+      ctx.fillStyle = "rgba(10, 16, 34, 0.86)";
+      ctx.strokeStyle = bothDone ? "rgba(57, 217, 138, 0.9)" : "rgba(92, 242, 255, 0.8)";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(px, py, pillW, pillH, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "900 11px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = bothDone ? "#5ef0aa" : "#70f2ff";
+      ctx.fillText("LEVEL 2 · DUAL REBOUND TARGETS", CFG.WIDTH * 0.5, py + 15);
+
+      ctx.font = "700 12px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = "rgba(245, 248, 255, 0.94)";
+      const leftMark = leftDone ? "\u2713 LEFT" : "\u25CB LEFT";
+      const rightMark = rightDone ? "\u2713 RIGHT" : "\u25CB RIGHT";
+      ctx.fillText(leftMark + "    \u2022    " + rightMark + "  (Rebound shots)", CFG.WIDTH * 0.5, py + 31);
+
+      // Highlight both hoops simultaneously as active rebound targets
+      if (Array.isArray(hoops)) {
+        for (let i = 0; i < hoops.length; i++) {
+          const h = hoops[i];
+          const done = h.side === "left" ? leftDone : rightDone;
+          ctx.strokeStyle = done
+            ? "rgba(57, 217, 138, 0.95)"
+            : "rgba(92, 242, 255, " + pulse.toFixed(3) + ")";
+          ctx.lineWidth = done ? 3 : 2.6;
+          ctx.setLineDash(done ? [] : [6, 4]);
+          ctx.strokeRect(h.rimLeftX - 8, h.rimY - 14, CFG.RIM_WIDTH + 16, 36);
+        }
+      }
+
+      ctx.restore();
     }
 
     drawLevelGuide(ctx, step, hoop, obstacles, time) {
