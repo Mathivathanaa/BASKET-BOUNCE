@@ -23,6 +23,9 @@
         modeBtn: document.getElementById("modeBtn"),
         soundBtn: document.getElementById("soundBtn"),
         soundIcon: document.getElementById("soundIcon"),
+        titleSoundBtn: document.getElementById("titleSoundBtn"),
+        titleSoundIcon: document.getElementById("titleSoundIcon"),
+        titleBestValue: document.getElementById("titleBestValue"),
         resetBtn: document.getElementById("resetBtn"),
         startOverlay: document.getElementById("startOverlay"),
         gameOverOverlay: document.getElementById("gameOverOverlay"),
@@ -181,6 +184,8 @@
 
       this.ui.startOverlay.hidden = true;
       this.ui.gameOverOverlay.hidden = true;
+      document.body.classList.remove("is-menu");
+      this.renderer.resize();
       this.ui.stageHint.classList.toggle("is-hidden", this.hasShotOnce);
       this.syncUI();
     }
@@ -216,6 +221,8 @@
       this.aimData = null;
       this.ui.gameOverOverlay.hidden = true;
       this.ui.startOverlay.hidden = false;
+      document.body.classList.add("is-menu");
+      this.renderer.resize();
       this.syncUI();
     }
 
@@ -277,11 +284,23 @@
         self.cycleMode();
       });
 
-      this.ui.soundBtn.addEventListener("click", function () {
+      function handleSoundToggle() {
         const enabled = self.sound.toggle();
+        const icon = enabled ? "&#128266;" : "&#128263;";
         self.ui.soundBtn.setAttribute("aria-pressed", String(enabled));
-        self.ui.soundIcon.innerHTML = enabled ? "&#128266;" : "&#128263;";
-      });
+        self.ui.soundIcon.innerHTML = icon;
+        if (self.ui.titleSoundBtn) {
+          self.ui.titleSoundBtn.setAttribute("aria-pressed", String(enabled));
+        }
+        if (self.ui.titleSoundIcon) {
+          self.ui.titleSoundIcon.innerHTML = icon;
+        }
+      }
+
+      this.ui.soundBtn.addEventListener("click", handleSoundToggle);
+      if (this.ui.titleSoundBtn) {
+        this.ui.titleSoundBtn.addEventListener("click", handleSoundToggle);
+      }
 
       this.ui.resetBtn.addEventListener("click", function () {
         self.sound.playClick();
@@ -565,6 +584,9 @@
     syncUI() {
       this.ui.scoreValue.textContent = String(this.score);
       this.ui.bestValue.textContent = String(this.bestScore);
+      if (this.ui.titleBestValue) {
+        this.ui.titleBestValue.textContent = String(this.bestScore);
+      }
 
       if (this.mode === "arcade") {
         this.ui.statusLabel.textContent = "Time";

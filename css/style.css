@@ -307,6 +307,325 @@ body {
   color: var(--text-muted);
 }
 
+/* Hide active gameplay HUD on the full-screen title screen */
+body.is-menu .hud {
+  display: none;
+}
+
+body.is-menu .stage-hint {
+  display: none;
+}
+
+/* Title Screen Overlay */
+.title-overlay {
+  padding: 16px;
+  background: radial-gradient(
+    ellipse at 50% 42%,
+    rgba(18, 25, 48, 0.36) 0%,
+    rgba(9, 13, 28, 0.66) 62%,
+    rgba(5, 8, 18, 0.84) 100%
+  );
+  backdrop-filter: blur(1.8px);
+}
+
+.title-top-bar {
+  position: absolute;
+  top: 16px;
+  left: 20px;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.title-top-bar > * {
+  pointer-events: auto;
+}
+
+.title-best-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(11, 16, 33, 0.72);
+  border: 1px solid rgba(255, 198, 110, 0.35);
+  color: rgba(248, 245, 239, 0.9);
+  font-size: 0.82rem;
+  font-weight: 700;
+  backdrop-filter: blur(6px);
+}
+
+.title-best-pill strong {
+  color: #ffc86b;
+  font-variant-numeric: tabular-nums;
+}
+
+.title-sound-btn {
+  appearance: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(11, 16, 33, 0.72);
+  color: var(--text-main);
+  font-size: 1rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(6px);
+  transition: background 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
+}
+
+.title-sound-btn:hover {
+  background: rgba(255, 122, 24, 0.25);
+  border-color: rgba(255, 198, 110, 0.6);
+  transform: scale(1.06);
+}
+
+.title-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  width: 100%;
+  max-width: 520px;
+  padding: 10px 18px;
+  animation: titleEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.title-aura {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(74vw, 390px);
+  height: min(74vw, 390px);
+  transform: translate(-50%, -52%);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 138, 36, 0.32) 0%,
+    rgba(255, 108, 22, 0.11) 46%,
+    rgba(255, 108, 22, 0) 72%
+  );
+  pointer-events: none;
+  z-index: 0;
+  animation: auraPulse 3.4s ease-in-out infinite;
+}
+
+.title-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(62vw, 310px);
+  height: min(62vw, 310px);
+  transform: translate(-50%, -52%);
+  border-radius: 50%;
+  border: 2px dashed rgba(255, 198, 110, 0.22);
+  pointer-events: none;
+  z-index: 0;
+  animation: heroBallSpin 28s linear infinite;
+}
+
+.title-stage > *:not(.title-aura):not(.title-ring) {
+  position: relative;
+  z-index: 1;
+}
+
+/* Animated bouncing basketball */
+.hero-ball-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: clamp(64px, 13vh, 92px);
+  justify-content: flex-end;
+  margin-bottom: clamp(6px, 1.5vh, 12px);
+}
+
+.hero-ball {
+  width: clamp(48px, 9.5vh, 72px);
+  height: clamp(48px, 9.5vh, 72px);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 30% 28%, #ffd180 0%, #ff821c 48%, #c44100 88%, #7d2500 100%);
+  border: 2px solid rgba(40, 14, 0, 0.65);
+  box-shadow:
+    inset -6px -8px 14px rgba(0, 0, 0, 0.35),
+    0 0 28px rgba(255, 128, 28, 0.56);
+  overflow: hidden;
+  animation: heroBallBounce 1.15s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.hero-ball-seams {
+  width: 100%;
+  height: 100%;
+  display: block;
+  animation: heroBallSpin 6s linear infinite;
+}
+
+.hero-ball-shadow {
+  width: clamp(38px, 7.2vh, 56px);
+  height: 9px;
+  margin-top: 3px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.58);
+  filter: blur(2px);
+  animation: heroShadowScale 1.15s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.title-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px;
+  margin-bottom: clamp(6px, 1.4vh, 10px);
+  border-radius: 999px;
+  background: rgba(12, 18, 36, 0.72);
+  border: 1px solid rgba(255, 188, 92, 0.45);
+  color: #ffd089;
+  font-size: clamp(0.64rem, 1.4vh, 0.74rem);
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.eyebrow-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+
+.hero-title {
+  margin: 0 0 clamp(14px, 3vh, 26px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 0.9;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  user-select: none;
+}
+
+.hero-title-top {
+  padding: 0 0.16em;
+  font-size: clamp(2.1rem, 8.2vh, 4.1rem);
+  background: linear-gradient(180deg, #ffffff 0%, #ffe6bf 78%, #ffb866 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 5px 0 rgba(22, 12, 6, 0.9)) drop-shadow(0 12px 22px rgba(0, 0, 0, 0.58));
+}
+
+.hero-title-bottom {
+  padding: 0 0.16em;
+  font-size: clamp(2.6rem, 10.2vh, 5.1rem);
+  margin-top: -0.04em;
+  background: linear-gradient(180deg, #ffe28f 0%, #ff8a1e 56%, #de4408 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 0 rgba(56, 18, 0, 0.92)) drop-shadow(0 14px 28px rgba(255, 110, 20, 0.45));
+}
+
+/* Prominent Start Game button */
+.start-btn {
+  position: relative;
+  overflow: hidden;
+  appearance: none;
+  border: 2px solid rgba(255, 240, 202, 0.8);
+  border-radius: 999px;
+  padding: clamp(11px, 2.1vh, 16px) clamp(30px, 5vw, 44px);
+  min-width: clamp(195px, 34vw, 255px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  font-size: clamp(1rem, 2.3vh, 1.22rem);
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #1c0f04;
+  background: linear-gradient(180deg, #ffd87d 0%, #ff9324 52%, #ef580a 100%);
+  box-shadow:
+    0 6px 0 #9c3100,
+    0 14px 34px rgba(255, 118, 22, 0.56),
+    inset 0 2px 0 rgba(255, 255, 255, 0.65);
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
+}
+
+.start-btn::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -80%;
+  width: 55%;
+  height: 100%;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.48) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: skewX(-18deg);
+  animation: btnSheen 3.2s ease-in-out infinite;
+}
+
+.start-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-2px);
+  box-shadow:
+    0 8px 0 #9c3100,
+    0 18px 38px rgba(255, 126, 28, 0.66),
+    inset 0 2px 0 rgba(255, 255, 255, 0.72);
+}
+
+.start-btn:active {
+  transform: translateY(4px);
+  box-shadow:
+    0 2px 0 #9c3100,
+    0 6px 16px rgba(255, 118, 22, 0.45),
+    inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+.start-btn:focus-visible {
+  outline: 3px solid #ffe59e;
+  outline-offset: 4px;
+}
+
+.start-btn-icon {
+  font-size: 0.92em;
+  transform: translateY(-1px);
+}
+
+.title-modes {
+  width: 100%;
+  max-width: 360px;
+  margin-top: clamp(14px, 2.8vh, 22px);
+  margin-bottom: 0;
+}
+
+.title-modes .mode-option {
+  background: rgba(11, 17, 34, 0.74);
+  border-color: rgba(255, 255, 255, 0.16);
+  padding: 7px 8px;
+  backdrop-filter: blur(4px);
+}
+
+.title-modes .mode-option.is-active {
+  background: rgba(255, 122, 24, 0.28);
+  border-color: #ffc466;
+}
+
 /* Mode selector */
 .mode-picker {
   display: grid;
@@ -465,6 +784,61 @@ body {
 }
 
 /* Animations */
+@keyframes titleEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes auraPulse {
+  0%, 100% {
+    opacity: 0.85;
+    transform: translateX(-50%) scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.06);
+  }
+}
+
+@keyframes heroBallBounce {
+  0%, 100% {
+    transform: translateY(-20px) scale(1, 1);
+  }
+  45% {
+    transform: translateY(0) scale(1.08, 0.9);
+  }
+  55% {
+    transform: translateY(-3px) scale(0.97, 1.04);
+  }
+}
+
+@keyframes heroShadowScale {
+  0%, 100% {
+    transform: scaleX(0.68);
+    opacity: 0.45;
+  }
+  45% {
+    transform: scaleX(1.12);
+    opacity: 0.85;
+  }
+}
+
+@keyframes heroBallSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes btnSheen {
+  0%, 62% { left: -80%; }
+  100% { left: 140%; }
+}
+
 @keyframes scoreBump {
   0% { transform: scale(1); }
   40% { transform: scale(1.28); color: #ffb347; }
@@ -521,6 +895,74 @@ body {
     padding: 9px 12px;
   }
 
+  .title-top-bar {
+    top: 10px;
+    left: 12px;
+    right: 12px;
+  }
+
+  .title-best-pill {
+    padding: 4px 10px;
+    font-size: 0.72rem;
+  }
+
+  .title-sound-btn {
+    width: 32px;
+    height: 32px;
+    font-size: 0.88rem;
+  }
+
+  .title-stage {
+    padding: 6px 10px;
+  }
+
+  .title-ring {
+    display: none;
+  }
+
+  .hero-ball-wrap {
+    height: 54px;
+    margin-bottom: 4px;
+  }
+
+  .hero-ball {
+    width: 42px;
+    height: 42px;
+  }
+
+  .hero-ball-shadow {
+    width: 32px;
+    height: 6px;
+  }
+
+  .title-eyebrow {
+    font-size: 0.58rem;
+    padding: 3px 10px;
+    margin-bottom: 4px;
+  }
+
+  .hero-title {
+    margin-bottom: 12px;
+  }
+
+  .hero-title-top {
+    font-size: 1.7rem;
+  }
+
+  .hero-title-bottom {
+    font-size: 2.1rem;
+  }
+
+  .start-btn {
+    padding: 10px 26px;
+    min-width: 175px;
+    font-size: 0.94rem;
+  }
+
+  .title-modes {
+    display: none;
+  }
+
   .tips-row {
     display: none;
   }
@@ -528,5 +970,17 @@ body {
   .stage-hint {
     font-size: 0.7rem;
     bottom: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title-stage,
+  .title-aura,
+  .title-ring,
+  .hero-ball,
+  .hero-ball-seams,
+  .hero-ball-shadow,
+  .start-btn::after {
+    animation: none;
   }
 }
