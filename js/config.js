@@ -76,6 +76,7 @@
     SHOT_SETTLE_DELAY: 0.55,
     ARCADE_TIME: 60,
     CLASSIC_LIVES: 5,
+    LEVEL_MAX_SHOTS: 10,
 
     // Scoring
     SCORE_BASE: 2,

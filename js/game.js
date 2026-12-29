@@ -15,6 +15,9 @@
       this.ui = {
         scoreValue: document.getElementById("scoreValue"),
         bestValue: document.getElementById("bestValue"),
+        levelValue: document.getElementById("levelValue"),
+        shotsLeftValue: document.getElementById("shotsLeftValue"),
+        gameStatusValue: document.getElementById("gameStatusValue"),
         timerCard: document.getElementById("timerCard"),
         statusLabel: document.getElementById("statusLabel"),
         statusValue: document.getElementById("statusValue"),
@@ -99,6 +102,8 @@
       this.aimData = null;
 
       this.hasShotOnce = false;
+      this.levelNumber = 1;
+      this.shotsRemaining = CFG.LEVEL_MAX_SHOTS;
       this.levelStep = 1; // Level 1 two-step rebound tutorial: 1 -> 2 -> 3 (done)
       this.debugPhysics = false; // Toggle live vectors with P key
 
@@ -207,6 +212,8 @@
       this.rimFlashes = { left: 0, right: 0 };
       this.scoreFlashes = { left: 0, right: 0 };
       this.obstacleFlashes = {};
+      this.levelNumber = 1;
+      this.shotsRemaining = CFG.LEVEL_MAX_SHOTS;
       this.levelStep = 1;
 
       this.particles = [];
@@ -564,12 +571,16 @@
       this.player.triggerShootPose();
 
       this.shotsTaken += 1;
+      if (this.mode !== "free") {
+        this.shotsRemaining = Math.max(0, this.shotsRemaining - 1);
+      }
       if (!this.hasShotOnce) {
         this.hasShotOnce = true;
         this.ui.stageHint.classList.add("is-hidden");
       }
 
       this.sound.playRelease();
+      this.syncUI();
     }
 
     handleScore(scoredSide) {
@@ -780,6 +791,30 @@
     syncUI() {
       this.ui.scoreValue.textContent = String(this.score);
       this.ui.bestValue.textContent = String(this.bestScore);
+      if (this.ui.levelValue) {
+        this.ui.levelValue.textContent = String(this.levelNumber);
+      }
+      if (this.ui.shotsLeftValue) {
+        this.ui.shotsLeftValue.textContent =
+          this.mode === "free" ? "\u221E" : String(this.shotsRemaining);
+      }
+      if (this.ui.gameStatusValue) {
+        let statusText = "READY";
+        if (this.phase === "menu") {
+          statusText = "MENU";
+        } else if (this.phase === "gameover") {
+          statusText = "GAME OVER";
+        } else if (this.ball.inFlight) {
+          statusText = "SHOT!";
+        } else if (this.levelStep === 1) {
+          statusText = "STEP 1/2";
+        } else if (this.levelStep === 2) {
+          statusText = "STEP 2/2";
+        } else {
+          statusText = "PLAYING";
+        }
+        this.ui.gameStatusValue.textContent = statusText;
+      }
       if (this.ui.titleBestValue) {
         this.ui.titleBestValue.textContent = String(this.bestScore);
       }
