@@ -50,6 +50,9 @@
         <button class="icon-btn" id="modeBtn" type="button" title="Switch mode" aria-label="Switch game mode">
           Arcade
         </button>
+        <button class="icon-btn" id="pauseBtn" type="button" title="Pause / Resume" aria-label="Pause or resume game">
+          &#10074;&#10074;
+        </button>
         <button class="icon-btn" id="soundBtn" type="button" title="Toggle sound (M)" aria-label="Toggle sound" aria-pressed="true">
           <span id="soundIcon" aria-hidden="true">&#128266;</span>
         </button>
@@ -125,11 +128,25 @@
           </div>
         </div>
 
-        <!-- Game Over Overlay -->
+        <!-- Pause Overlay -->
+        <div class="overlay" id="pauseOverlay" hidden>
+          <div class="panel">
+            <div class="panel-badge">Paused</div>
+            <h2>Game Paused</h2>
+            <p class="panel-subtitle">Take a breather — ready to jump back in?</p>
+            <div class="overlay-actions">
+              <button class="primary-btn" id="resumeBtn" type="button">Resume</button>
+              <button class="secondary-btn" id="pauseRestartBtn" type="button">Restart</button>
+              <button class="secondary-btn" id="pauseMenuBtn" type="button">Menu</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Game Over / Win Overlay -->
         <div class="overlay" id="gameOverOverlay" hidden>
           <div class="panel">
             <div class="panel-badge" id="gameOverBadge">Final Buzzer</div>
-            <h2>Game Over</h2>
+            <h2 id="gameOverTitle">Game Over</h2>
             <div class="final-score" id="finalScore">0</div>
             <div class="new-best" id="newBestTag" hidden>New Best Score!</div>
 

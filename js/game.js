@@ -24,6 +24,7 @@
         streakCard: document.getElementById("streakCard"),
         streakValue: document.getElementById("streakValue"),
         modeBtn: document.getElementById("modeBtn"),
+        pauseBtn: document.getElementById("pauseBtn"),
         soundBtn: document.getElementById("soundBtn"),
         soundIcon: document.getElementById("soundIcon"),
         titleSoundBtn: document.getElementById("titleSoundBtn"),
@@ -31,8 +32,13 @@
         titleBestValue: document.getElementById("titleBestValue"),
         resetBtn: document.getElementById("resetBtn"),
         startOverlay: document.getElementById("startOverlay"),
+        pauseOverlay: document.getElementById("pauseOverlay"),
+        resumeBtn: document.getElementById("resumeBtn"),
+        pauseRestartBtn: document.getElementById("pauseRestartBtn"),
+        pauseMenuBtn: document.getElementById("pauseMenuBtn"),
         gameOverOverlay: document.getElementById("gameOverOverlay"),
         gameOverBadge: document.getElementById("gameOverBadge"),
+        gameOverTitle: document.getElementById("gameOverTitle"),
         playBtn: document.getElementById("playBtn"),
         playAgainBtn: document.getElementById("playAgainBtn"),
         menuBtn: document.getElementById("menuBtn"),
@@ -237,6 +243,7 @@
       this.resetBall(false);
 
       this.ui.startOverlay.hidden = true;
+      if (this.ui.pauseOverlay) this.ui.pauseOverlay.hidden = true;
       this.ui.gameOverOverlay.hidden = true;
       document.body.classList.remove("is-menu");
       this.renderer.resize();
@@ -244,7 +251,7 @@
       this.syncUI();
     }
 
-    endGame(reason) {
+    endGame(reason, isWin) {
       if (this.phase === "gameover") return;
       this.phase = "gameover";
       this.aiming = false;
@@ -256,9 +263,17 @@
         this.saveBest(this.mode, this.bestScore);
       }
 
-      this.sound.playBuzzer();
+      if (isWin) {
+        this.sound.playScore(true);
+      } else {
+        this.sound.playBuzzer();
+      }
 
-      this.ui.gameOverBadge.textContent = reason || "Final Buzzer";
+      if (this.ui.pauseOverlay) this.ui.pauseOverlay.hidden = true;
+      this.ui.gameOverBadge.textContent = reason || (isWin ? "Victory!" : "Final Buzzer");
+      if (this.ui.gameOverTitle) {
+        this.ui.gameOverTitle.textContent = isWin ? "You Win!" : "Game Over";
+      }
       this.ui.finalScore.textContent = String(this.score);
       this.ui.newBestTag.hidden = !isNewBest;
       this.ui.summaryAccuracy.textContent = this.shotsMade + " / " + this.shotsTaken;
@@ -269,10 +284,36 @@
       this.syncUI();
     }
 
+    winGame(reason) {
+      this.endGame(reason || "Level 2 Complete!", true);
+    }
+
+    pauseGame() {
+      if (this.phase !== "playing") return;
+      this.phase = "paused";
+      this.cancelShotInput();
+      if (this.ui.pauseOverlay) this.ui.pauseOverlay.hidden = false;
+      this.syncUI();
+    }
+
+    resumeGame() {
+      if (this.phase !== "paused") return;
+      this.phase = "playing";
+      if (this.ui.pauseOverlay) this.ui.pauseOverlay.hidden = true;
+      this.lastFrame = performance.now();
+      this.syncUI();
+    }
+
+    togglePause() {
+      if (this.phase === "playing") this.pauseGame();
+      else if (this.phase === "paused") this.resumeGame();
+    }
+
     showMenu() {
       this.phase = "menu";
       this.aiming = false;
       this.aimData = null;
+      if (this.ui.pauseOverlay) this.ui.pauseOverlay.hidden = true;
       this.ui.gameOverOverlay.hidden = true;
       this.ui.startOverlay.hidden = false;
       document.body.classList.add("is-menu");
@@ -341,6 +382,31 @@
       this.ui.modeBtn.addEventListener("click", function () {
         self.cycleMode();
       });
+
+      if (this.ui.pauseBtn) {
+        this.ui.pauseBtn.addEventListener("click", function () {
+          self.sound.playClick();
+          self.togglePause();
+        });
+      }
+      if (this.ui.resumeBtn) {
+        this.ui.resumeBtn.addEventListener("click", function () {
+          self.sound.playClick();
+          self.resumeGame();
+        });
+      }
+      if (this.ui.pauseRestartBtn) {
+        this.ui.pauseRestartBtn.addEventListener("click", function () {
+          self.sound.playClick();
+          self.startGame();
+        });
+      }
+      if (this.ui.pauseMenuBtn) {
+        this.ui.pauseMenuBtn.addEventListener("click", function () {
+          self.sound.playClick();
+          self.showMenu();
+        });
+      }
 
       function handleSoundToggle() {
         const enabled = self.sound.toggle();
@@ -703,8 +769,9 @@
               this.hoopMoving = true;
               this.addCallout(CFG.WIDTH * 0.5, 168, side.toUpperCase() + " TARGET HIT!", "Speed UP! Rebound the other hoop", "#5ef0aa");
             } else if (doneCount === 2) {
-              this.addCallout(CFG.WIDTH * 0.5, 168, "LEVEL 2 COMPLETE!", "Dual rebound master!", "#ffe066");
-              this.spawnConfetti(CFG.WIDTH * 0.5, 220, 40);
+              this.spawnConfetti(CFG.WIDTH * 0.5, 220, 48);
+              this.winGame("Dual Rebound Master!");
+              return;
             }
           }
         } else if (!this.level2Targets[side]) {
@@ -842,8 +909,12 @@
         let statusText = "READY";
         if (this.phase === "menu") {
           statusText = "MENU";
+        } else if (this.phase === "paused") {
+          statusText = "PAUSED";
         } else if (this.phase === "gameover") {
-          statusText = "GAME OVER";
+          statusText = this.ui.gameOverTitle && this.ui.gameOverTitle.textContent === "You Win!"
+            ? "YOU WIN!"
+            : "GAME OVER";
         } else if (this.ball.inFlight) {
           statusText = "SHOT!";
         } else if (this.levelNumber === 2) {
@@ -886,6 +957,7 @@
     }
 
     update(dt) {
+      if (this.phase === "paused") return;
       this.time += dt;
 
       // Hoop movement / easing (active pair)
