@@ -1,0 +1,73 @@
+(function (global) {
+  "use strict";
+
+  const BasketBounce = (global.BasketBounce = global.BasketBounce || {});
+
+  BasketBounce.CONFIG = {
+    // Virtual canvas dimensions (rendered crisply at devicePixelRatio)
+    WIDTH: 960,
+    HEIGHT: 600,
+    FLOOR_Y: 532,
+    WALL_LEFT: 18,
+    WALL_RIGHT: 942,
+    CEILING_Y: 14,
+
+    // Basketball properties
+    BALL_RADIUS: 21,
+    BALL_SPAWN_X: 195,
+    BALL_SPAWN_Y: 392,
+    BALL_MIN_X: 135,
+    BALL_MAX_X: 360,
+    BALL_MIN_Y: 330,
+    BALL_MAX_Y: 445,
+
+    // Physics
+    GRAVITY: 1380,          // px/s^2
+    AIR_DRAG: 0.14,         // velocity damping per second
+    FLOOR_BOUNCE: 0.76,
+    WALL_BOUNCE: 0.78,
+    BOARD_BOUNCE: 0.68,
+    RIM_BOUNCE: 0.72,
+    FLOOR_FRICTION: 0.9,
+    SUBSTEPS: 6,
+    MAX_DT: 0.05,
+
+    // Slingshot launch tuning
+    POWER_SCALE: 5.9,
+    MIN_DRAG: 22,
+    MAX_DRAG: 175,
+    MAX_LAUNCH_SPEED: 1080,
+
+    // Hoop geometry
+    HOOP_BASE_X: 775,
+    HOOP_BASE_Y: 268,
+    RIM_WIDTH: 88,
+    RIM_RADIUS: 6,
+    BOARD_OFFSET_X: 12,
+    BOARD_WIDTH: 12,
+    BOARD_HEIGHT: 128,
+    BOARD_TOP_OFFSET: 100,  // above rimY
+    NET_HEIGHT: 62,
+
+    // Shot timeout & rules
+    SHOT_MAX_DURATION: 4.6,
+    SHOT_SETTLE_DELAY: 0.55,
+    ARCADE_TIME: 60,
+    CLASSIC_LIVES: 5,
+
+    // Scoring
+    SCORE_BASE: 2,
+    SCORE_SWISH_BONUS: 1,
+    SCORE_BANK_BONUS: 1,
+    SCORE_BOUNCE_BONUS: 2,
+
+    // Modes
+    MODES: {
+      arcade: { id: "arcade", label: "Arcade" },
+      classic: { id: "classic", label: "Classic" },
+      free: { id: "free", label: "Free Play" }
+    },
+
+    STORAGE_PREFIX: "basket_bounce_best_"
+  };
+})(window);

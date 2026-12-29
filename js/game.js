@@ -1,0 +1,744 @@
+(function (global) {
+  "use strict";
+
+  const BasketBounce = (global.BasketBounce = global.BasketBounce || {});
+  const CFG = BasketBounce.CONFIG;
+  const Physics = BasketBounce.Physics;
+
+  class Game {
+    constructor() {
+      this.canvas = document.getElementById("gameCanvas");
+      this.renderer = new BasketBounce.Renderer(this.canvas);
+      this.sound = new BasketBounce.SoundEngine();
+
+      // UI references
+      this.ui = {
+        scoreValue: document.getElementById("scoreValue"),
+        bestValue: document.getElementById("bestValue"),
+        timerCard: document.getElementById("timerCard"),
+        statusLabel: document.getElementById("statusLabel"),
+        statusValue: document.getElementById("statusValue"),
+        streakCard: document.getElementById("streakCard"),
+        streakValue: document.getElementById("streakValue"),
+        modeBtn: document.getElementById("modeBtn"),
+        soundBtn: document.getElementById("soundBtn"),
+        soundIcon: document.getElementById("soundIcon"),
+        resetBtn: document.getElementById("resetBtn"),
+        startOverlay: document.getElementById("startOverlay"),
+        gameOverOverlay: document.getElementById("gameOverOverlay"),
+        gameOverBadge: document.getElementById("gameOverBadge"),
+        playBtn: document.getElementById("playBtn"),
+        playAgainBtn: document.getElementById("playAgainBtn"),
+        menuBtn: document.getElementById("menuBtn"),
+        modeOptions: Array.prototype.slice.call(document.querySelectorAll(".mode-option")),
+        finalScore: document.getElementById("finalScore"),
+        newBestTag: document.getElementById("newBestTag"),
+        summaryAccuracy: document.getElementById("summaryAccuracy"),
+        summarySwishes: document.getElementById("summarySwishes"),
+        summaryBounces: document.getElementById("summaryBounces"),
+        summaryStreak: document.getElementById("summaryStreak"),
+        stageHint: document.getElementById("stageHint")
+      };
+
+      // Game state
+      this.mode = "arcade";
+      this.phase = "menu"; // menu | playing | gameover
+      this.time = 0;
+      this.lastFrame = 0;
+
+      this.score = 0;
+      this.bestScore = this.loadBest(this.mode);
+      this.timeLeft = CFG.ARCADE_TIME;
+      this.lastWholeSecond = CFG.ARCADE_TIME;
+      this.lives = CFG.CLASSIC_LIVES;
+
+      this.streak = 0;
+      this.bestStreak = 0;
+      this.shotsTaken = 0;
+      this.shotsMade = 0;
+      this.swishes = 0;
+      this.bounceShots = 0;
+
+      this.hoopY = CFG.HOOP_BASE_Y;
+      this.hoopTargetY = CFG.HOOP_BASE_Y;
+      this.hoopMoving = false;
+      this.hoopPhase = 0;
+      this.hoop = Physics.buildHoopGeometry(CFG.HOOP_BASE_X, this.hoopY);
+
+      this.netWave = { phase: 0, amp: 0 };
+      this.rimFlash = 0;
+      this.shakeTime = 0;
+      this.shakePower = 0;
+
+      this.ball = this.createBall(CFG.BALL_SPAWN_X, CFG.BALL_SPAWN_Y);
+      this.trail = [];
+      this.particles = [];
+      this.callouts = [];
+
+      // Pointer drag aiming state
+      this.aiming = false;
+      this.activePointerId = null;
+      this.dragStart = { x: 0, y: 0 };
+      this.dragCurrent = { x: 0, y: 0 };
+      this.aimData = null;
+
+      this.hasShotOnce = false;
+
+      this.bindEvents();
+      this.syncUI();
+      this.lastFrame = performance.now();
+      requestAnimationFrame(this.loop.bind(this));
+    }
+
+    createBall(x, y) {
+      return {
+        x: x,
+        y: y,
+        vx: 0,
+        vy: 0,
+        r: CFG.BALL_RADIUS,
+        angle: 0,
+        spin: 0,
+        ready: true,
+        inFlight: false,
+        flightTime: 0,
+        settleTimer: 0,
+        scoredThisShot: false,
+        hitRim: false,
+        hitBoard: false,
+        hitFloor: false
+      };
+    }
+
+    loadBest(mode) {
+      try {
+        const raw = localStorage.getItem(CFG.STORAGE_PREFIX + mode);
+        return raw ? parseInt(raw, 10) || 0 : 0;
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    saveBest(mode, value) {
+      try {
+        localStorage.setItem(CFG.STORAGE_PREFIX + mode, String(value));
+      } catch (e) {
+        // Ignore storage errors (private browsing, etc.)
+      }
+    }
+
+    setMode(mode) {
+      if (!CFG.MODES[mode]) return;
+      this.mode = mode;
+      this.bestScore = this.loadBest(mode);
+      this.ui.modeOptions.forEach(function (btn) {
+        btn.classList.toggle("is-active", btn.getAttribute("data-mode") === mode);
+      });
+      this.ui.modeBtn.textContent = CFG.MODES[mode].label;
+      this.syncUI();
+    }
+
+    cycleMode() {
+      const order = ["arcade", "classic", "free"];
+      const idx = order.indexOf(this.mode);
+      const next = order[(idx + 1) % order.length];
+      this.setMode(next);
+      this.sound.playClick();
+      if (this.phase === "playing") {
+        this.startGame();
+      }
+    }
+
+    startGame() {
+      this.sound.ensureContext();
+      this.phase = "playing";
+      this.score = 0;
+      this.bestScore = this.loadBest(this.mode);
+      this.timeLeft = CFG.ARCADE_TIME;
+      this.lastWholeSecond = CFG.ARCADE_TIME;
+      this.lives = CFG.CLASSIC_LIVES;
+
+      this.streak = 0;
+      this.bestStreak = 0;
+      this.shotsTaken = 0;
+      this.shotsMade = 0;
+      this.swishes = 0;
+      this.bounceShots = 0;
+
+      this.hoopY = CFG.HOOP_BASE_Y;
+      this.hoopTargetY = CFG.HOOP_BASE_Y;
+      this.hoopMoving = false;
+      this.hoopPhase = 0;
+      this.hoop = Physics.buildHoopGeometry(CFG.HOOP_BASE_X, this.hoopY);
+
+      this.particles = [];
+      this.callouts = [];
+      this.trail = [];
+      this.aiming = false;
+      this.aimData = null;
+
+      this.resetBall(false);
+
+      this.ui.startOverlay.hidden = true;
+      this.ui.gameOverOverlay.hidden = true;
+      this.ui.stageHint.classList.toggle("is-hidden", this.hasShotOnce);
+      this.syncUI();
+    }
+
+    endGame(reason) {
+      if (this.phase === "gameover") return;
+      this.phase = "gameover";
+      this.aiming = false;
+      this.aimData = null;
+
+      const isNewBest = this.score > this.bestScore && this.score > 0;
+      if (isNewBest) {
+        this.bestScore = this.score;
+        this.saveBest(this.mode, this.bestScore);
+      }
+
+      this.sound.playBuzzer();
+
+      this.ui.gameOverBadge.textContent = reason || "Final Buzzer";
+      this.ui.finalScore.textContent = String(this.score);
+      this.ui.newBestTag.hidden = !isNewBest;
+      this.ui.summaryAccuracy.textContent = this.shotsMade + " / " + this.shotsTaken;
+      this.ui.summarySwishes.textContent = String(this.swishes);
+      this.ui.summaryBounces.textContent = String(this.bounceShots);
+      this.ui.summaryStreak.textContent = String(this.bestStreak);
+      this.ui.gameOverOverlay.hidden = false;
+      this.syncUI();
+    }
+
+    showMenu() {
+      this.phase = "menu";
+      this.aiming = false;
+      this.aimData = null;
+      this.ui.gameOverOverlay.hidden = true;
+      this.ui.startOverlay.hidden = false;
+      this.syncUI();
+    }
+
+    resetBall(randomize) {
+      let x = CFG.BALL_SPAWN_X;
+      let y = CFG.BALL_SPAWN_Y;
+
+      if (randomize && this.shotsMade > 0) {
+        x = CFG.BALL_MIN_X + Math.random() * (CFG.BALL_MAX_X - CFG.BALL_MIN_X);
+        y = CFG.BALL_MIN_Y + Math.random() * (CFG.BALL_MAX_Y - CFG.BALL_MIN_Y);
+      }
+
+      this.ball = this.createBall(x, y);
+      this.trail = [];
+    }
+
+    bindEvents() {
+      const self = this;
+
+      window.addEventListener("resize", function () {
+        self.renderer.resize();
+      });
+
+      this.canvas.addEventListener("pointerdown", function (e) {
+        self.onPointerDown(e);
+      });
+      window.addEventListener("pointermove", function (e) {
+        self.onPointerMove(e);
+      });
+      window.addEventListener("pointerup", function (e) {
+        self.onPointerUp(e);
+      });
+      window.addEventListener("pointercancel", function (e) {
+        self.onPointerUp(e);
+      });
+
+      // UI controls
+      this.ui.modeOptions.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          self.setMode(btn.getAttribute("data-mode"));
+          self.sound.playClick();
+        });
+      });
+
+      this.ui.playBtn.addEventListener("click", function () {
+        self.startGame();
+      });
+
+      this.ui.playAgainBtn.addEventListener("click", function () {
+        self.startGame();
+      });
+
+      this.ui.menuBtn.addEventListener("click", function () {
+        self.sound.playClick();
+        self.showMenu();
+      });
+
+      this.ui.modeBtn.addEventListener("click", function () {
+        self.cycleMode();
+      });
+
+      this.ui.soundBtn.addEventListener("click", function () {
+        const enabled = self.sound.toggle();
+        self.ui.soundBtn.setAttribute("aria-pressed", String(enabled));
+        self.ui.soundIcon.innerHTML = enabled ? "&#128266;" : "&#128263;";
+      });
+
+      this.ui.resetBtn.addEventListener("click", function () {
+        self.sound.playClick();
+        self.startGame();
+      });
+
+      window.addEventListener("keydown", function (e) {
+        if (e.key === "r" || e.key === "R") {
+          self.startGame();
+        } else if (e.key === "m" || e.key === "M") {
+          self.ui.soundBtn.click();
+        } else if (e.key === " " && self.phase !== "playing") {
+          e.preventDefault();
+          self.startGame();
+        }
+      });
+    }
+
+    toWorldCoords(clientX, clientY) {
+      const rect = this.canvas.getBoundingClientRect();
+      return {
+        x: ((clientX - rect.left) / rect.width) * CFG.WIDTH,
+        y: ((clientY - rect.top) / rect.height) * CFG.HEIGHT
+      };
+    }
+
+    onPointerDown(e) {
+      if (this.phase !== "playing" || !this.ball.ready) return;
+      this.sound.ensureContext();
+
+      this.aiming = true;
+      this.activePointerId = e.pointerId;
+      const pos = this.toWorldCoords(e.clientX, e.clientY);
+      this.dragStart = pos;
+      this.dragCurrent = pos;
+      this.updateAimData();
+
+      if (this.canvas.setPointerCapture) {
+        try {
+          this.canvas.setPointerCapture(e.pointerId);
+        } catch (err) {
+          // Ignore capture failures
+        }
+      }
+    }
+
+    onPointerMove(e) {
+      if (!this.aiming || e.pointerId !== this.activePointerId) return;
+      this.dragCurrent = this.toWorldCoords(e.clientX, e.clientY);
+      this.updateAimData();
+    }
+
+    onPointerUp(e) {
+      if (!this.aiming || e.pointerId !== this.activePointerId) return;
+      this.aiming = false;
+      this.activePointerId = null;
+
+      if (this.aimData && this.aimData.canShoot) {
+        this.launchBall(this.aimData.vx, this.aimData.vy);
+      }
+      this.aimData = null;
+    }
+
+    updateAimData() {
+      // Pull back slingshot vector
+      let dx = this.dragStart.x - this.dragCurrent.x;
+      let dy = this.dragStart.y - this.dragCurrent.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < CFG.MIN_DRAG) {
+        this.aimData = null;
+        return;
+      }
+
+      const clampedDist = Math.min(dist, CFG.MAX_DRAG);
+      const nx = dx / dist;
+      const ny = dy / dist;
+
+      let vx = nx * clampedDist * CFG.POWER_SCALE;
+      let vy = ny * clampedDist * CFG.POWER_SCALE;
+
+      const speed = Math.hypot(vx, vy);
+      if (speed > CFG.MAX_LAUNCH_SPEED) {
+        const s = CFG.MAX_LAUNCH_SPEED / speed;
+        vx *= s;
+        vy *= s;
+      }
+
+      const powerRatio = clampedDist / CFG.MAX_DRAG;
+      const pullX = this.ball.x - nx * Math.min(clampedDist * 0.55, 76);
+      const pullY = this.ball.y - ny * Math.min(clampedDist * 0.55, 76);
+
+      this.aimData = {
+        vx: vx,
+        vy: vy,
+        pullX: pullX,
+        pullY: pullY,
+        powerRatio: powerRatio,
+        canShoot: true,
+        points: Physics.predictTrajectory(this.ball.x, this.ball.y, vx, vy, 54)
+      };
+    }
+
+    launchBall(vx, vy) {
+      this.ball.ready = false;
+      this.ball.inFlight = true;
+      this.ball.flightTime = 0;
+      this.ball.settleTimer = 0;
+      this.ball.vx = vx;
+      this.ball.vy = vy;
+      this.ball.spin = vx > 0 ? -5.8 : 5.8; // Natural backspin
+      this.trail = [];
+
+      this.shotsTaken += 1;
+      if (!this.hasShotOnce) {
+        this.hasShotOnce = true;
+        this.ui.stageHint.classList.add("is-hidden");
+      }
+
+      this.sound.playRelease();
+    }
+
+    handleScore() {
+      this.ball.scoredThisShot = true;
+      this.shotsMade += 1;
+      this.streak += 1;
+      if (this.streak > this.bestStreak) {
+        this.bestStreak = this.streak;
+      }
+
+      const isSwish = !this.ball.hitRim && !this.ball.hitBoard;
+      const isBounce = this.ball.hitFloor;
+      const isBank = this.ball.hitBoard && !isBounce;
+
+      let points = CFG.SCORE_BASE;
+      let label = "SCORE!";
+      let color = "#ffe066";
+      const subParts = [];
+
+      if (isBounce) {
+        points += CFG.SCORE_BOUNCE_BONUS;
+        label = "BOUNCE!";
+        color = "#54f0b0";
+        this.bounceShots += 1;
+      } else if (isSwish) {
+        points += CFG.SCORE_SWISH_BONUS;
+        label = "SWISH!";
+        color = "#ffb347";
+        this.swishes += 1;
+      } else if (isBank) {
+        points += CFG.SCORE_BANK_BONUS;
+        label = "BANK!";
+        color = "#80d8ff";
+      }
+
+      if (this.streak >= 3) {
+        points += 1;
+        subParts.push("Streak x" + this.streak);
+      }
+      subParts.unshift("+" + points);
+
+      this.score += points;
+
+      // Best score live update
+      if (this.score > this.bestScore) {
+        this.bestScore = this.score;
+        this.saveBest(this.mode, this.bestScore);
+      }
+
+      // Visual & audio celebration
+      this.netWave.amp = 1.15;
+      this.netWave.phase = 0;
+      this.rimFlash = 0.25;
+      this.triggerShake(isSwish || isBounce ? 5 : 2.5, 0.2);
+
+      if (isSwish || isBounce) {
+        this.sound.playSwish();
+        this.sound.playScore(true);
+        this.spawnConfetti(this.hoop.centerX, this.hoop.rimY + 12, isBounce ? 32 : 26);
+      } else {
+        this.sound.playSwish();
+        this.sound.playScore(false);
+        this.spawnConfetti(this.hoop.centerX, this.hoop.rimY + 12, 16);
+      }
+
+      this.addCallout(this.hoop.centerX, this.hoop.rimY - 56, label, subParts.join("  •  "), color);
+
+      // Dynamic hoop difficulty in Arcade & Classic
+      if (this.mode !== "free") {
+        if (this.shotsMade >= 4) {
+          this.hoopMoving = true;
+        } else {
+          this.hoopTargetY = CFG.HOOP_BASE_Y + (Math.random() - 0.5) * 60;
+        }
+      }
+
+      this.bumpScoreUI();
+      this.syncUI();
+    }
+
+    handleMiss() {
+      this.streak = 0;
+      if (this.mode === "classic") {
+        this.lives = Math.max(0, this.lives - 1);
+        this.addCallout(this.ball.x, Math.min(this.ball.y - 36, 420), "MISS!", this.lives + " left", "#ff6b78");
+        this.syncUI();
+        if (this.lives <= 0) {
+          this.endGame("Out of Lives");
+          return;
+        }
+      }
+      this.syncUI();
+    }
+
+    addCallout(x, y, text, subText, color) {
+      this.callouts.push({
+        x: Math.max(110, Math.min(CFG.WIDTH - 110, x)),
+        y: Math.max(70, y),
+        text: text,
+        subText: subText,
+        color: color,
+        life: 1.05,
+        maxLife: 1.05
+      });
+    }
+
+    spawnDust(x, y, count) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.PI + (Math.random() - 0.5) * Math.PI;
+        const speed = 35 + Math.random() * 90;
+        this.particles.push({
+          x: x + (Math.random() - 0.5) * 14,
+          y: y,
+          vx: Math.cos(angle) * speed,
+          vy: -Math.abs(Math.sin(angle) * speed) * 0.55 - 15,
+          size: 2.5 + Math.random() * 3.5,
+          color: "rgba(255, 224, 180, 0.7)",
+          life: 0.35 + Math.random() * 0.25,
+          maxLife: 0.6,
+          gravity: 180,
+          shape: "circle"
+        });
+      }
+    }
+
+    spawnConfetti(x, y, count) {
+      const palette = ["#ffb347", "#ff6b35", "#39d98a", "#ffe066", "#74c0fc", "#ffffff"];
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 90 + Math.random() * 230;
+        this.particles.push({
+          x: x + (Math.random() - 0.5) * 40,
+          y: y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 90,
+          size: 5 + Math.random() * 5,
+          color: palette[i % palette.length],
+          life: 0.75 + Math.random() * 0.55,
+          maxLife: 1.3,
+          gravity: 520,
+          rot: Math.random() * Math.PI,
+          rotSpeed: (Math.random() - 0.5) * 12,
+          shape: "rect"
+        });
+      }
+    }
+
+    triggerShake(power, duration) {
+      this.shakePower = Math.max(this.shakePower, power);
+      this.shakeTime = Math.max(this.shakeTime, duration);
+    }
+
+    bumpScoreUI() {
+      const el = this.ui.scoreValue;
+      el.classList.remove("bump");
+      // Force reflow to restart animation
+      void el.offsetWidth;
+      el.classList.add("bump");
+    }
+
+    syncUI() {
+      this.ui.scoreValue.textContent = String(this.score);
+      this.ui.bestValue.textContent = String(this.bestScore);
+
+      if (this.mode === "arcade") {
+        this.ui.statusLabel.textContent = "Time";
+        const secs = Math.max(0, Math.ceil(this.timeLeft));
+        this.ui.statusValue.textContent = String(secs);
+        this.ui.timerCard.classList.toggle("is-warning", this.phase === "playing" && secs <= 8);
+      } else if (this.mode === "classic") {
+        this.ui.statusLabel.textContent = "Lives";
+        this.ui.statusValue.textContent = "\u25CF".repeat(this.lives) + "\u25CB".repeat(CFG.CLASSIC_LIVES - this.lives);
+        this.ui.timerCard.classList.toggle("is-warning", this.phase === "playing" && this.lives <= 1);
+      } else {
+        this.ui.statusLabel.textContent = "Mode";
+        this.ui.statusValue.textContent = "\u221E";
+        this.ui.timerCard.classList.remove("is-warning");
+      }
+
+      if (this.streak >= 2) {
+        this.ui.streakCard.hidden = false;
+        this.ui.streakValue.textContent = "x" + this.streak;
+      } else {
+        this.ui.streakCard.hidden = true;
+      }
+    }
+
+    update(dt) {
+      this.time += dt;
+
+      // Hoop movement / easing
+      if (this.hoopMoving && this.phase === "playing") {
+        this.hoopPhase += dt * 1.15;
+        this.hoopY = CFG.HOOP_BASE_Y + Math.sin(this.hoopPhase) * 58;
+      } else {
+        this.hoopY += (this.hoopTargetY - this.hoopY) * Math.min(1, dt * 4);
+      }
+      this.hoop = Physics.buildHoopGeometry(CFG.HOOP_BASE_X, this.hoopY);
+
+      // Net wave decay
+      if (this.netWave.amp > 0.005) {
+        this.netWave.phase += dt * 18;
+        this.netWave.amp *= Math.pow(0.08, dt);
+      } else {
+        this.netWave.amp = 0;
+      }
+
+      if (this.rimFlash > 0) this.rimFlash = Math.max(0, this.rimFlash - dt);
+      if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
+
+      // Arcade countdown
+      if (this.phase === "playing" && this.mode === "arcade") {
+        this.timeLeft = Math.max(0, this.timeLeft - dt);
+        const whole = Math.ceil(this.timeLeft);
+        if (whole !== this.lastWholeSecond) {
+          this.lastWholeSecond = whole;
+          if (whole <= 5 && whole > 0) {
+            this.sound.playTick();
+          }
+          this.syncUI();
+        }
+        if (this.timeLeft <= 0) {
+          this.endGame("Final Buzzer");
+        }
+      }
+
+      // Ball physics update
+      if (this.ball.inFlight) {
+        this.ball.flightTime += dt;
+        const events = Physics.stepBall(this.ball, this.hoop, dt);
+
+        if (events.floorImpact > 0) {
+          this.ball.hitFloor = true;
+          const intensity = Math.min(1, events.floorImpact / 720);
+          if (events.floorImpact > 140) {
+            this.sound.playBounce(intensity);
+            this.spawnDust(this.ball.x, CFG.FLOOR_Y, Math.round(3 + intensity * 5));
+          }
+        }
+        if (events.wallImpact > 140) {
+          this.sound.playBounce(Math.min(1, events.wallImpact / 820) * 0.8);
+        }
+        if (events.boardImpact > 0) {
+          this.ball.hitBoard = true;
+          this.sound.playBoard(Math.min(1, events.boardImpact / 620));
+        }
+        if (events.rimImpact > 0) {
+          this.ball.hitRim = true;
+          this.rimFlash = 0.14;
+          this.sound.playRim(Math.min(1, events.rimImpact / 580));
+          if (events.rimImpact > 280) {
+            this.triggerShake(2.2, 0.12);
+          }
+        }
+        if (events.scored) {
+          this.handleScore();
+        }
+
+        // Record motion trail
+        this.trail.push({ x: this.ball.x, y: this.ball.y });
+        if (this.trail.length > 16) {
+          this.trail.shift();
+        }
+
+        // Determine when shot finishes and spawn next ball
+        const speed = Math.hypot(this.ball.vx, this.ball.vy);
+        const onFloor = this.ball.y + this.ball.r >= CFG.FLOOR_Y - 2;
+        if (this.ball.scoredThisShot) {
+          this.ball.settleTimer += dt;
+        } else if (onFloor && speed < 150) {
+          this.ball.settleTimer += dt;
+        } else if (this.ball.flightTime > CFG.SHOT_MAX_DURATION) {
+          this.ball.settleTimer = CFG.SHOT_SETTLE_DELAY + 1;
+        }
+
+        if (this.ball.settleTimer >= (this.ball.scoredThisShot ? 0.65 : CFG.SHOT_SETTLE_DELAY)) {
+          if (!this.ball.scoredThisShot && this.phase === "playing") {
+            this.handleMiss();
+          }
+          if (this.phase === "playing") {
+            this.resetBall(this.mode !== "free");
+          }
+        }
+      }
+
+      // Particles
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const p = this.particles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          this.particles.splice(i, 1);
+          continue;
+        }
+        p.vy += p.gravity * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.rotSpeed) p.rot += p.rotSpeed * dt;
+      }
+
+      // Floating callouts
+      for (let i = this.callouts.length - 1; i >= 0; i--) {
+        const c = this.callouts[i];
+        c.life -= dt;
+        c.y -= 36 * dt;
+        if (c.life <= 0) {
+          this.callouts.splice(i, 1);
+        }
+      }
+    }
+
+    loop(now) {
+      const dt = Math.min(CFG.MAX_DT, Math.max(0.001, (now - this.lastFrame) / 1000));
+      this.lastFrame = now;
+
+      this.update(dt);
+      this.renderer.render({
+        time: this.time,
+        phase: this.phase,
+        ball: this.ball,
+        hoop: this.hoop,
+        netWave: this.netWave,
+        rimFlash: this.rimFlash,
+        shakeTime: this.shakeTime,
+        shakePower: this.shakePower,
+        trail: this.trail,
+        particles: this.particles,
+        callouts: this.callouts,
+        streak: this.streak,
+        aiming: this.aiming,
+        aimData: this.aimData
+      });
+
+      requestAnimationFrame(this.loop.bind(this));
+    }
+  }
+
+  window.addEventListener("DOMContentLoaded", function () {
+    BasketBounce.game = new Game();
+  });
+})(window);
