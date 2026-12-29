@@ -168,13 +168,57 @@
   /**
    * Advances ball physics with sub-stepping and returns detailed collision/scoring events.
    */
-  function stepBall(ball, hoopOrHoops, dt) {
+  /**
+   * Real basketballs lose slightly more energy on gentle low-velocity taps than on crisp impacts.
+   */
+  function effectiveRestitution(base, impactSpeed) {
+    const scale = 0.82 + 0.18 * Math.min(1, impactSpeed / 460);
+    return base * scale;
+  }
+
+  /**
+   * Resolves ball collision against the moving player's head circle and torso box.
+   */
+  function resolveBallPlayer(ball, player, restitution) {
+    if (!player || ball.flightTime < 0.24) return null;
+
+    // Player head circle
+    const headX = player.x + 1 * (player.facing || 1);
+    const headY = player.y - 93 * player.squash;
+    const headHit = resolveCirclePoint(ball, headX, headY, 14.5, restitution);
+    if (headHit) {
+      ball.vx += player.vx * 0.28;
+      ball.vy += player.vy * 0.2;
+      headHit.target = "player";
+      return headHit;
+    }
+
+    // Player torso box
+    const torsoRect = {
+      x: player.x - 16,
+      y: player.y - 80 * player.squash,
+      w: 32,
+      h: 36 * player.squash
+    };
+    const torsoHit = resolveCircleRect(ball, torsoRect, restitution * 0.88);
+    if (torsoHit) {
+      ball.vx += player.vx * 0.25;
+      ball.vy += player.vy * 0.18;
+      torsoHit.target = "player";
+      return torsoHit;
+    }
+
+    return null;
+  }
+
+  function stepBall(ball, hoopOrHoops, dt, player) {
     const hoops = Array.isArray(hoopOrHoops) ? hoopOrHoops : [hoopOrHoops];
     const events = {
       floorImpact: 0,
       wallImpact: 0,
       boardImpact: 0,
       rimImpact: 0,
+      playerImpact: 0,
       strongestImpact: null,
       scored: false,
       scoredHoopSide: null,
@@ -216,7 +260,8 @@
         if (ball.vy > 0) {
           const impact = ball.vy;
           if (impact > 92) {
-            ball.vy = -ball.vy * restitutionFloor;
+            const effE = effectiveRestitution(restitutionFloor, impact);
+            ball.vy = -ball.vy * effE;
 
             // Slip between bottom of ball and hardwood court
             const slip = ball.vx - ball.spin * ball.r;
@@ -231,7 +276,8 @@
               nx: 0,
               ny: -1,
               x: ball.x,
-              y: CFG.FLOOR_Y
+              y: CFG.FLOOR_Y,
+              surface: "floor"
             });
           } else {
             // Smooth rolling contact on hardwood court
@@ -262,27 +308,31 @@
         }
       }
 
-      // Left wall
+      // Left wall (with vertical-to-spin grip transfer)
       if (ball.x - ball.r < CFG.WALL_LEFT) {
         ball.x = CFG.WALL_LEFT + ball.r;
         if (ball.vx < 0) {
           const impact = -ball.vx;
-          ball.vx = -ball.vx * CFG.WALL_BOUNCE;
-          ball.spin *= 0.85;
+          ball.vx = -ball.vx * effectiveRestitution(CFG.WALL_BOUNCE, impact);
+          const slip = ball.vy + ball.spin * ball.r;
+          ball.vy -= slip * 0.14;
+          ball.spin -= (slip / ball.r) * 0.28;
           if (impact > events.wallImpact) events.wallImpact = impact;
-          recordImpact({ impact: impact, nx: 1, ny: 0, x: CFG.WALL_LEFT, y: ball.y });
+          recordImpact({ impact: impact, nx: 1, ny: 0, x: CFG.WALL_LEFT, y: ball.y, surface: "wall" });
         }
       }
 
-      // Right wall
+      // Right wall (with vertical-to-spin grip transfer)
       if (ball.x + ball.r > CFG.WALL_RIGHT) {
         ball.x = CFG.WALL_RIGHT - ball.r;
         if (ball.vx > 0) {
           const impact = ball.vx;
-          ball.vx = -ball.vx * CFG.WALL_BOUNCE;
-          ball.spin *= 0.85;
+          ball.vx = -ball.vx * effectiveRestitution(CFG.WALL_BOUNCE, impact);
+          const slip = ball.vy - ball.spin * ball.r;
+          ball.vy -= slip * 0.14;
+          ball.spin += (slip / ball.r) * 0.28;
           if (impact > events.wallImpact) events.wallImpact = impact;
-          recordImpact({ impact: impact, nx: -1, ny: 0, x: CFG.WALL_RIGHT, y: ball.y });
+          recordImpact({ impact: impact, nx: -1, ny: 0, x: CFG.WALL_RIGHT, y: ball.y, surface: "wall" });
         }
       }
 
@@ -358,6 +408,29 @@
           ball.spin *= 0.6;
         }
       }
+
+      // Ball vs moving player body/head rebound collision
+      const playerHit = resolveBallPlayer(ball, player, CFG.PLAYER_BOUNCE);
+      if (playerHit) {
+        if (playerHit.impact > events.playerImpact) {
+          events.playerImpact = playerHit.impact;
+        }
+        recordImpact(playerHit);
+      }
+
+      // Final corner-pinch boundary clamp & safety velocity cap
+      ball.x = Math.max(CFG.WALL_LEFT + ball.r, Math.min(CFG.WALL_RIGHT - ball.r, ball.x));
+      ball.y = Math.max(CFG.CEILING_Y + ball.r, Math.min(CFG.FLOOR_Y - ball.r, ball.y));
+      const curSpeed = Math.hypot(ball.vx, ball.vy);
+      if (curSpeed > CFG.MAX_BALL_SPEED) {
+        const s = CFG.MAX_BALL_SPEED / curSpeed;
+        ball.vx *= s;
+        ball.vy *= s;
+      }
+    }
+
+    if (events.strongestImpact) {
+      ball.lastCollision = events.strongestImpact;
     }
 
     return events;

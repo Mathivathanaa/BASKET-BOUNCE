@@ -97,6 +97,7 @@
       this.aimData = null;
 
       this.hasShotOnce = false;
+      this.debugPhysics = false; // Toggle live vectors with P key
 
       this.bindEvents();
       this.syncUI();
@@ -396,6 +397,9 @@
           }
         } else if (key === "r" || key === "R") {
           self.startGame();
+        } else if (key === "p" || key === "P") {
+          self.debugPhysics = !self.debugPhysics;
+          self.sound.playClick();
         } else if (key === "m" || key === "M") {
           self.ui.soundBtn.click();
         }
@@ -867,7 +871,7 @@
       // Ball physics update
       if (this.ball.inFlight) {
         this.ball.flightTime += dt;
-        const events = Physics.stepBall(this.ball, this.hoops, dt);
+        const events = Physics.stepBall(this.ball, this.hoops, dt, this.player);
 
         // Smooth elastic spring recovery for impact squash & stretch
         if (this.ball.squash > 0.002) {
@@ -935,6 +939,13 @@
           }
           if (events.rimImpact > 280) {
             this.triggerShake(2.2, 0.12);
+          }
+        }
+        if (events.playerImpact > 120) {
+          this.ball.bounceCount += 1;
+          this.sound.playBounce(Math.min(1, events.playerImpact / 720) * 0.72);
+          if (events.strongestImpact) {
+            this.spawnDust(events.strongestImpact.x, events.strongestImpact.y, 4);
           }
         }
         if (events.scored) {
@@ -1016,7 +1027,8 @@
         streak: this.streak,
         aiming: this.aiming,
         charging: this.player.charging,
-        aimData: this.aimData
+        aimData: this.aimData,
+        debugPhysics: this.debugPhysics
       });
 
       requestAnimationFrame(this.loop.bind(this));

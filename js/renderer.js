@@ -194,6 +194,11 @@
       this.drawParticles(ctx, state.particles);
       this.drawCallouts(ctx, state.callouts);
 
+      // Optional live physics vector & collision debug overlay (toggle with P)
+      if (state.debugPhysics) {
+        this.drawPhysicsDebug(ctx, state.ball);
+      }
+
       ctx.restore();
     }
 
@@ -1208,6 +1213,75 @@
         }
         ctx.restore();
       }
+    }
+
+    drawPhysicsDebug(ctx, ball) {
+      function drawArrow(x1, y1, dx, dy, color) {
+        const len = Math.hypot(dx, dy);
+        if (len < 6) return;
+        const x2 = x1 + dx;
+        const y2 = y1 + dy;
+        const ang = Math.atan2(dy, dx);
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - 9 * Math.cos(ang - 0.45), y2 - 9 * Math.sin(ang - 0.45));
+        ctx.lineTo(x2 - 9 * Math.cos(ang + 0.45), y2 - 9 * Math.sin(ang + 0.45));
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Gravity vector (downward red)
+      drawArrow(ball.x, ball.y, 0, 52, "#ff6b78");
+      // Velocity vector (cyan)
+      drawArrow(ball.x, ball.y, ball.vx * 0.085, ball.vy * 0.085, "#45e3ff");
+
+      // Last collision contact point & normal (emerald green)
+      if (ball.lastCollision) {
+        const lc = ball.lastCollision;
+        ctx.save();
+        ctx.fillStyle = "#39d98a";
+        ctx.beginPath();
+        ctx.arc(lc.x, lc.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        drawArrow(lc.x, lc.y, lc.nx * 36, lc.ny * 36, "#39d98a");
+      }
+
+      // Compact live telemetry card
+      const speed = Math.round(Math.hypot(ball.vx, ball.vy));
+      const lines = [
+        "g: " + CFG.GRAVITY + " px/s\u00B2",
+        "v: (" + Math.round(ball.vx) + ", " + Math.round(ball.vy) + ")  |" + speed + "|",
+        "spin: " + ball.spin.toFixed(1) + " rad/s",
+        "bounces: " + (ball.bounceCount || 0) + (ball.rolling ? "  [ROLLING]" : "")
+      ];
+
+      ctx.save();
+      ctx.fillStyle = "rgba(8, 13, 28, 0.82)";
+      ctx.strokeStyle = "rgba(69, 227, 255, 0.45)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(CFG.WALL_LEFT + 12, CFG.CEILING_Y + 12, 236, 78, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = "700 12px Consolas, 'Courier New', monospace";
+      ctx.fillStyle = "#d9f7ff";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      lines.forEach(function (line, i) {
+        ctx.fillText(line, CFG.WALL_LEFT + 22, CFG.CEILING_Y + 20 + i * 16);
+      });
+      ctx.restore();
     }
   }
 

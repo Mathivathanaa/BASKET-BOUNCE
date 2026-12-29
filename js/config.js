@@ -29,9 +29,11 @@
     WALL_BOUNCE: 0.78,
     BOARD_BOUNCE: 0.68,
     RIM_BOUNCE: 0.72,
+    PLAYER_BOUNCE: 0.72,
     FLOOR_FRICTION: 0.9,
     BALL_SPIN_GRIP: 0.34,   // spin-to-horizontal impulse transfer on bounce
     ROLLING_DECEL: 190,     // px/s^2 rolling resistance on hardwood floor
+    MAX_BALL_SPEED: 1650,   // safety velocity clamp (prevents tunneling / corner pinch explosions)
     SUBSTEPS: 6,
     MAX_DT: 0.05,
 
