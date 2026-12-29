@@ -24,11 +24,14 @@
     // Physics
     GRAVITY: 1380,          // px/s^2
     AIR_DRAG: 0.14,         // velocity damping per second
+    BALL_MASS: 0.62,        // kg (regulation size 7 basketball)
     FLOOR_BOUNCE: 0.76,
     WALL_BOUNCE: 0.78,
     BOARD_BOUNCE: 0.68,
     RIM_BOUNCE: 0.72,
     FLOOR_FRICTION: 0.9,
+    BALL_SPIN_GRIP: 0.34,   // spin-to-horizontal impulse transfer on bounce
+    ROLLING_DECEL: 190,     // px/s^2 rolling resistance on hardwood floor
     SUBSTEPS: 6,
     MAX_DT: 0.05,
 

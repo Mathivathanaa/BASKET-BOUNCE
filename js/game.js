@@ -103,8 +103,15 @@
         vx: 0,
         vy: 0,
         r: CFG.BALL_RADIUS,
+        mass: CFG.BALL_MASS,
+        restitution: CFG.FLOOR_BOUNCE,
+        friction: CFG.BALL_SPIN_GRIP,
         angle: 0,
         spin: 0,
+        squash: 0,
+        squashAngle: 0,
+        rolling: false,
+        bounceCount: 0,
         ready: true,
         inFlight: false,
         flightTime: 0,
@@ -626,6 +633,26 @@
       }
     }
 
+    spawnSparks(x, y, nx, ny, count, color) {
+      const baseAngle = Math.atan2(ny, nx);
+      for (let i = 0; i < count; i++) {
+        const angle = baseAngle + (Math.random() - 0.5) * 1.4;
+        const speed = 70 + Math.random() * 140;
+        this.particles.push({
+          x: x,
+          y: y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: 2 + Math.random() * 2.5,
+          color: color || "#ffe08a",
+          life: 0.18 + Math.random() * 0.16,
+          maxLife: 0.34,
+          gravity: 340,
+          shape: "circle"
+        });
+      }
+    }
+
     triggerShake(power, duration) {
       this.shakePower = Math.max(this.shakePower, power);
       this.shakeTime = Math.max(this.shakeTime, duration);
@@ -711,12 +738,16 @@
       // Update player character movement, jump, dribble, and shot charge
       this.player.update(dt, this.input, this.phase === "playing", this.ball.ready, this.aiming);
 
-      // Keep ready ball attached to player's dribbling/shooting hand
+      // Keep ready ball attached to player's dribbling/shooting hand, strictly inside court bounds
       if (this.ball.ready) {
         const anchor = this.player.getBallAnchor(this.aiming);
-        this.ball.x = anchor.x;
-        this.ball.y = anchor.y;
+        this.ball.x = Math.max(CFG.WALL_LEFT + this.ball.r, Math.min(CFG.WALL_RIGHT - this.ball.r, anchor.x));
+        this.ball.y = Math.max(CFG.CEILING_Y + this.ball.r, Math.min(CFG.FLOOR_Y - this.ball.r, anchor.y));
         this.ball.angle += (this.player.vx * 0.04) * dt;
+        // Subtle floor dribble bounce squash
+        const nearFloor = Math.max(0, 1 - (CFG.FLOOR_Y - (this.ball.y + this.ball.r)) / 8);
+        this.ball.squash = Math.max(0, nearFloor * 0.12);
+        this.ball.squashAngle = Math.PI * 0.5;
 
         // Live trajectory preview while holding keyboard shoot key
         if (this.player.charging) {
@@ -740,8 +771,26 @@
         this.ball.flightTime += dt;
         const events = Physics.stepBall(this.ball, this.hoop, dt);
 
+        // Smooth elastic spring recovery for impact squash & stretch
+        if (this.ball.squash > 0.002) {
+          this.ball.squash *= Math.pow(0.001, dt);
+        } else {
+          this.ball.squash = 0;
+        }
+
+        // Apply directional squash along strongest collision normal
+        if (events.strongestImpact && events.strongestImpact.impact > 110) {
+          const hit = events.strongestImpact;
+          const sq = Math.min(0.24, hit.impact / 2100);
+          if (sq > this.ball.squash) {
+            this.ball.squash = sq;
+            this.ball.squashAngle = Math.atan2(hit.ny, hit.nx);
+          }
+        }
+
         if (events.floorImpact > 0) {
           this.ball.hitFloor = true;
+          this.ball.bounceCount += 1;
           const intensity = Math.min(1, events.floorImpact / 720);
           if (events.floorImpact > 140) {
             this.sound.playBounce(intensity);
@@ -749,16 +798,42 @@
           }
         }
         if (events.wallImpact > 140) {
+          this.ball.bounceCount += 1;
           this.sound.playBounce(Math.min(1, events.wallImpact / 820) * 0.8);
+          if (events.strongestImpact) {
+            this.spawnDust(events.strongestImpact.x, events.strongestImpact.y, 4);
+          }
         }
         if (events.boardImpact > 0) {
           this.ball.hitBoard = true;
+          this.ball.bounceCount += 1;
           this.sound.playBoard(Math.min(1, events.boardImpact / 620));
+          if (events.strongestImpact && events.boardImpact > 180) {
+            this.spawnSparks(
+              events.strongestImpact.x,
+              events.strongestImpact.y,
+              events.strongestImpact.nx,
+              events.strongestImpact.ny,
+              5,
+              "#ffffff"
+            );
+          }
         }
         if (events.rimImpact > 0) {
           this.ball.hitRim = true;
+          this.ball.bounceCount += 1;
           this.rimFlash = 0.14;
           this.sound.playRim(Math.min(1, events.rimImpact / 580));
+          if (events.strongestImpact && events.rimImpact > 170) {
+            this.spawnSparks(
+              events.strongestImpact.x,
+              events.strongestImpact.y,
+              events.strongestImpact.nx,
+              events.strongestImpact.ny,
+              6,
+              "#ffe08a"
+            );
+          }
           if (events.rimImpact > 280) {
             this.triggerShake(2.2, 0.12);
           }

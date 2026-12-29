@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <radialGradient id="leather" cx="35%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#ffb85c" />
+      <stop offset="40%" stop-color="#f26b16" />
+      <stop offset="82%" stop-color="#bd3f04" />
+      <stop offset="100%" stop-color="#7a2400" />
+    </radialGradient>
+    <radialGradient id="highlight" cx="34%" cy="28%" r="42%">
+      <stop offset="0%" stop-color="#fff4d6" stop-opacity="0.52" />
+      <stop offset="100%" stop-color="#fff4d6" stop-opacity="0" />
+    </radialGradient>
+    <clipPath id="ballClip">
+      <circle cx="64" cy="64" r="58" />
+    </clipPath>
+    <pattern id="pebbles" width="8" height="8" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.15" fill="rgba(72,22,2,0.22)" />
+      <circle cx="6" cy="6" r="1.15" fill="rgba(72,22,2,0.22)" />
+      <circle cx="1.6" cy="1.6" r="0.6" fill="rgba(255,212,150,0.16)" />
+      <circle cx="5.6" cy="5.6" r="0.6" fill="rgba(255,212,150,0.16)" />
+    </pattern>
+  </defs>
+
+  <circle cx="64" cy="64" r="58" fill="url(#leather)" />
+  <g clip-path="url(#ballClip)">
+    <rect x="0" y="0" width="128" height="128" fill="url(#pebbles)" />
+
+    <!-- Subtle inner seam rim highlights -->
+    <path d="M64 4 V124 M4 64 H124" stroke="rgba(255,196,120,0.28)" stroke-width="7.2" fill="none" />
+    <path d="M22 16 C48 44 48 84 22 112" stroke="rgba(255,196,120,0.25)" stroke-width="6.8" fill="none" />
+    <path d="M106 16 C80 44 80 84 106 112" stroke="rgba(255,196,120,0.25)" stroke-width="6.8" fill="none" />
+
+    <!-- Main recessed dark rubber channels -->
+    <path d="M64 4 V124 M4 64 H124" stroke="#2a1106" stroke-width="4.4" stroke-linecap="round" fill="none" />
+    <path d="M22 16 C48 44 48 84 22 112" stroke="#2a1106" stroke-width="4.4" stroke-linecap="round" fill="none" />
+    <path d="M106 16 C80 44 80 84 106 112" stroke="#2a1106" stroke-width="4.4" stroke-linecap="round" fill="none" />
+
+    <circle cx="64" cy="64" r="58" fill="url(#highlight)" />
+  </g>
+  <circle cx="64" cy="64" r="58" fill="none" stroke="#301204" stroke-width="3" />
+</svg>

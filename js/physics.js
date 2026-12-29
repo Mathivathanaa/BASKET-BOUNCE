@@ -36,7 +36,7 @@
     const minDist = ball.r + pointRadius;
 
     if (distSq >= minDist * minDist || distSq === 0) {
-      return 0;
+      return null;
     }
 
     const dist = Math.sqrt(distSq);
@@ -54,14 +54,25 @@
       ball.vx -= (1 + restitution) * vn * nx;
       ball.vy -= (1 + restitution) * vn * ny;
 
-      // Subtle tangent spin transfer
+      // Tangent velocity + realistic spin coupling against steel rim
       const tx = -ny;
       const ty = nx;
       const vt = ball.vx * tx + ball.vy * ty;
-      ball.spin = vt / ball.r * 0.55;
-      return impact;
+      const spinSurface = ball.spin * ball.r;
+      const slip = vt - spinSurface;
+      ball.vx -= slip * 0.14 * tx;
+      ball.vy -= slip * 0.14 * ty;
+      ball.spin += (slip / ball.r) * 0.42;
+
+      return {
+        impact: impact,
+        nx: nx,
+        ny: ny,
+        x: px + nx * pointRadius,
+        y: py + ny * pointRadius
+      };
     }
-    return 0;
+    return null;
   }
 
   function resolveCircleRect(ball, rect, restitution) {
@@ -72,7 +83,7 @@
     const distSq = dx * dx + dy * dy;
 
     if (distSq >= ball.r * ball.r) {
-      return 0;
+      return null;
     }
 
     let nx = 0;
@@ -105,14 +116,29 @@
       const impact = -vn;
       ball.vx -= (1 + restitution) * vn * nx;
       ball.vy -= (1 + restitution) * vn * ny;
-      ball.spin *= 0.85;
-      return impact;
+
+      // Spin grip on backboard (backspin softly checks upward shot down toward the hoop)
+      const tx = -ny;
+      const ty = nx;
+      const vt = ball.vx * tx + ball.vy * ty;
+      const slip = vt - ball.spin * ball.r;
+      ball.vx -= slip * 0.18 * tx;
+      ball.vy -= slip * 0.18 * ty;
+      ball.spin += (slip / ball.r) * 0.35;
+
+      return {
+        impact: impact,
+        nx: nx,
+        ny: ny,
+        x: closestX,
+        y: closestY
+      };
     }
-    return 0;
+    return null;
   }
 
   /**
-   * Advances ball physics with sub-stepping and returns collision/scoring events.
+   * Advances ball physics with sub-stepping and returns detailed collision/scoring events.
    */
   function stepBall(ball, hoop, dt) {
     const events = {
@@ -120,40 +146,74 @@
       wallImpact: 0,
       boardImpact: 0,
       rimImpact: 0,
+      strongestImpact: null,
       scored: false,
       enteredNet: false
     };
 
+    function recordImpact(hit) {
+      if (!hit) return;
+      if (!events.strongestImpact || hit.impact > events.strongestImpact.impact) {
+        events.strongestImpact = hit;
+      }
+    }
+
     const subDt = dt / CFG.SUBSTEPS;
     const dragFactor = Math.max(0, 1 - CFG.AIR_DRAG * subDt);
+    const spinAirDrag = Math.max(0, 1 - 0.18 * subDt);
+    const restitutionFloor = ball.restitution != null ? ball.restitution : CFG.FLOOR_BOUNCE;
+    const grip = ball.friction != null ? ball.friction : CFG.BALL_SPIN_GRIP;
+
+    ball.rolling = false;
 
     for (let i = 0; i < CFG.SUBSTEPS; i++) {
       const prevY = ball.y;
 
-      // Integrate velocity and position
+      // Integrate gravity, linear air drag, and angular decay
       ball.vy += CFG.GRAVITY * subDt;
       ball.vx *= dragFactor;
       ball.vy *= dragFactor;
+      ball.spin *= spinAirDrag;
 
       ball.x += ball.vx * subDt;
       ball.y += ball.vy * subDt;
       ball.angle += ball.spin * subDt;
 
-      // Floor collision
+      // Floor collision with realistic spin-velocity coupling & rolling resistance
       if (ball.y + ball.r > CFG.FLOOR_Y) {
         ball.y = CFG.FLOOR_Y - ball.r;
         if (ball.vy > 0) {
           const impact = ball.vy;
-          if (impact > 90) {
-            ball.vy = -ball.vy * CFG.FLOOR_BOUNCE;
-            ball.vx *= CFG.FLOOR_FRICTION;
-            ball.spin = ball.vx / ball.r;
+          if (impact > 92) {
+            ball.vy = -ball.vy * restitutionFloor;
+
+            // Slip between bottom of ball and hardwood court
+            const slip = ball.vx - ball.spin * ball.r;
+            ball.vx = ball.vx * CFG.FLOOR_FRICTION - slip * grip * 0.45;
+            ball.spin += (slip / ball.r) * grip * 1.45;
+
             if (impact > events.floorImpact) {
               events.floorImpact = impact;
             }
+            recordImpact({
+              impact: impact,
+              nx: 0,
+              ny: -1,
+              x: ball.x,
+              y: CFG.FLOOR_Y
+            });
           } else {
+            // Smooth rolling contact on hardwood court
             ball.vy = 0;
-            ball.vx *= 0.96;
+            ball.rolling = true;
+            const speed = Math.abs(ball.vx);
+            if (speed > 2) {
+              const decel = CFG.ROLLING_DECEL * subDt;
+              ball.vx = Math.sign(ball.vx) * Math.max(0, speed - decel);
+            } else {
+              ball.vx = 0;
+            }
+            // No-slip rolling angular velocity: omega = vx / r
             ball.spin = ball.vx / ball.r;
           }
         }
@@ -165,7 +225,9 @@
         if (ball.vy < 0) {
           const impact = -ball.vy;
           ball.vy = -ball.vy * CFG.WALL_BOUNCE;
+          ball.vx *= 0.96;
           if (impact > events.wallImpact) events.wallImpact = impact;
+          recordImpact({ impact: impact, nx: 0, ny: 1, x: ball.x, y: CFG.CEILING_Y });
         }
       }
 
@@ -175,7 +237,9 @@
         if (ball.vx < 0) {
           const impact = -ball.vx;
           ball.vx = -ball.vx * CFG.WALL_BOUNCE;
+          ball.spin *= 0.85;
           if (impact > events.wallImpact) events.wallImpact = impact;
+          recordImpact({ impact: impact, nx: 1, ny: 0, x: CFG.WALL_LEFT, y: ball.y });
         }
       }
 
@@ -185,14 +249,17 @@
         if (ball.vx > 0) {
           const impact = ball.vx;
           ball.vx = -ball.vx * CFG.WALL_BOUNCE;
+          ball.spin *= 0.85;
           if (impact > events.wallImpact) events.wallImpact = impact;
+          recordImpact({ impact: impact, nx: -1, ny: 0, x: CFG.WALL_RIGHT, y: ball.y });
         }
       }
 
       // Backboard collision
       const boardHit = resolveCircleRect(ball, hoop.board, CFG.BOARD_BOUNCE);
-      if (boardHit > events.boardImpact) {
-        events.boardImpact = boardHit;
+      if (boardHit) {
+        if (boardHit.impact > events.boardImpact) events.boardImpact = boardHit.impact;
+        recordImpact(boardHit);
       }
 
       // Hoop mounting pole behind backboard (prevents passing behind through pole)
@@ -203,8 +270,9 @@
         h: 18
       };
       const poleHit = resolveCircleRect(ball, poleRect, CFG.BOARD_BOUNCE * 0.85);
-      if (poleHit > events.boardImpact) {
-        events.boardImpact = poleHit;
+      if (poleHit) {
+        if (poleHit.impact > events.boardImpact) events.boardImpact = poleHit.impact;
+        recordImpact(poleHit);
       }
 
       // Front and back rim lip collisions
@@ -222,9 +290,13 @@
         hoop.rimRadius,
         CFG.RIM_BOUNCE
       );
-      const maxRim = Math.max(rimHitLeft, rimHitRight);
-      if (maxRim > events.rimImpact) {
-        events.rimImpact = maxRim;
+      if (rimHitLeft) {
+        if (rimHitLeft.impact > events.rimImpact) events.rimImpact = rimHitLeft.impact;
+        recordImpact(rimHitLeft);
+      }
+      if (rimHitRight) {
+        if (rimHitRight.impact > events.rimImpact) events.rimImpact = rimHitRight.impact;
+        recordImpact(rimHitRight);
       }
 
       // Scoring detection: ball crosses downward through the rim opening
@@ -241,6 +313,7 @@
         // Soft net drag as the ball zips through
         ball.vx *= 0.72;
         ball.vy *= 0.88;
+        ball.spin *= 0.6;
       }
     }
 

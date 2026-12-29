@@ -9,7 +9,99 @@
       this.canvas = canvas;
       this.ctx = canvas.getContext("2d");
       this.dpr = 1;
+      this.ballSprite = this.createBallSprite(128);
       this.resize();
+    }
+
+    /**
+     * Builds a high-resolution pebbled leather basketball sprite on an offscreen canvas.
+     * Rendered once at startup for crisp 60fps rotation without CORS restrictions.
+     */
+    createBallSprite(size) {
+      const off = document.createElement("canvas");
+      off.width = size;
+      off.height = size;
+      const c = off.getContext("2d");
+      const cx = size * 0.5;
+      const cy = size * 0.5;
+      const r = size * 0.48;
+
+      // Base warm burnt-orange leather tone (lighting overlay stays fixed in world space)
+      const base = c.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
+      base.addColorStop(0, "#ff8b2c");
+      base.addColorStop(0.65, "#eb6110");
+      base.addColorStop(1, "#be3d04");
+      c.fillStyle = base;
+      c.beginPath();
+      c.arc(cx, cy, r, 0, Math.PI * 2);
+      c.fill();
+
+      c.save();
+      c.beginPath();
+      c.arc(cx, cy, r, 0, Math.PI * 2);
+      c.clip();
+
+      // Deterministic pebbled leather dimple texture
+      for (let py = 6; py < size - 4; py += 6) {
+        const shift = ((py / 6) % 2) * 3;
+        for (let px = 4 + shift; px < size - 4; px += 6) {
+          c.fillStyle = "rgba(70, 20, 2, 0.24)";
+          c.beginPath();
+          c.arc(px, py, 1.35, 0, Math.PI * 2);
+          c.fill();
+
+          c.fillStyle = "rgba(255, 214, 155, 0.16)";
+          c.beginPath();
+          c.arc(px - 0.6, py - 0.6, 0.65, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+
+      // Recessed inner seam lip highlights
+      c.strokeStyle = "rgba(255, 198, 128, 0.28)";
+      c.lineWidth = 6.2;
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(cx, 0);
+      c.lineTo(cx, size);
+      c.moveTo(0, cy);
+      c.lineTo(size, cy);
+      c.stroke();
+
+      c.beginPath();
+      c.arc(cx - r * 0.78, cy, r * 0.72, -Math.PI * 0.48, Math.PI * 0.48);
+      c.stroke();
+      c.beginPath();
+      c.arc(cx + r * 0.78, cy, r * 0.72, Math.PI * 0.52, Math.PI * 1.48);
+      c.stroke();
+
+      // Main dark rubber basketball channels
+      c.strokeStyle = "#2b1106";
+      c.lineWidth = 3.8;
+      c.beginPath();
+      c.moveTo(cx, 0);
+      c.lineTo(cx, size);
+      c.moveTo(0, cy);
+      c.lineTo(size, cy);
+      c.stroke();
+
+      c.beginPath();
+      c.arc(cx - r * 0.78, cy, r * 0.72, -Math.PI * 0.48, Math.PI * 0.48);
+      c.stroke();
+      c.beginPath();
+      c.arc(cx + r * 0.78, cy, r * 0.72, Math.PI * 0.52, Math.PI * 1.48);
+      c.stroke();
+
+      c.restore();
+
+      // Outer leather edge rim
+      c.strokeStyle = "rgba(38, 13, 2, 0.72)";
+      c.lineWidth = 2.6;
+      c.beginPath();
+      c.arc(cx, cy, r - 0.5, 0, Math.PI * 2);
+      c.stroke();
+
+      return off;
     }
 
     resize() {
@@ -856,54 +948,67 @@
         ctx.fill();
       }
 
+      // Directional squash & stretch along collision normal on impact
+      const sq = ball.squash != null ? ball.squash : 0;
+      if (sq > 0.005) {
+        ctx.rotate(ball.squashAngle || 0);
+        const sx = 1 - sq;
+        const sy = 1 / Math.sqrt(Math.max(0.55, sx));
+        ctx.scale(sx, sy);
+        ctx.rotate(-(ball.squashAngle || 0));
+      }
+
+      // Rotate the pebbled leather sprite according to spin angle
+      const spriteSize = (ball.r / 0.48);
+      ctx.save();
       ctx.rotate(ball.angle);
+      if (this.ballSprite) {
+        ctx.drawImage(
+          this.ballSprite,
+          -spriteSize * 0.5,
+          -spriteSize * 0.5,
+          spriteSize,
+          spriteSize
+        );
+      } else {
+        ctx.fillStyle = "#f26b16";
+        ctx.beginPath();
+        ctx.arc(0, 0, ball.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
 
-      // Main basketball sphere shading
-      const grad = ctx.createRadialGradient(-ball.r * 0.32, -ball.r * 0.34, 2, 0, 0, ball.r);
-      grad.addColorStop(0, "#ffc26a");
-      grad.addColorStop(0.45, "#f57618");
-      grad.addColorStop(0.88, "#bd4100");
-      grad.addColorStop(1, "#7c2600");
+      // Fixed world-space overhead spotlight sheen & bottom shadow (stays stationary as seams spin)
+      const light = ctx.createRadialGradient(
+        -ball.r * 0.34,
+        -ball.r * 0.36,
+        ball.r * 0.08,
+        0,
+        0,
+        ball.r
+      );
+      light.addColorStop(0, "rgba(255, 240, 200, 0.46)");
+      light.addColorStop(0.32, "rgba(255, 205, 140, 0.08)");
+      light.addColorStop(0.76, "rgba(0, 0, 0, 0.06)");
+      light.addColorStop(1, "rgba(38, 12, 0, 0.5)");
 
-      ctx.fillStyle = grad;
+      ctx.fillStyle = light;
       ctx.beginPath();
       ctx.arc(0, 0, ball.r, 0, Math.PI * 2);
       ctx.fill();
 
-      // Clip seam lines inside ball
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(0, 0, ball.r - 0.5, 0, Math.PI * 2);
-      ctx.clip();
-
-      ctx.strokeStyle = "rgba(42, 16, 4, 0.72)";
-      ctx.lineWidth = 2.1;
-
-      // Cross seams
-      ctx.beginPath();
-      ctx.moveTo(-ball.r, 0);
-      ctx.lineTo(ball.r, 0);
-      ctx.moveTo(0, -ball.r);
-      ctx.lineTo(0, ball.r);
-      ctx.stroke();
-
-      // Side curved seams
-      ctx.beginPath();
-      ctx.arc(-ball.r * 0.78, 0, ball.r * 0.72, -Math.PI * 0.45, Math.PI * 0.45);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(ball.r * 0.78, 0, ball.r * 0.72, Math.PI * 0.55, Math.PI * 1.45);
-      ctx.stroke();
-
-      ctx.restore();
-
-      // Crisp outline
-      ctx.strokeStyle = "rgba(38, 13, 0, 0.65)";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(0, 0, ball.r, 0, Math.PI * 2);
-      ctx.stroke();
+      // Subtle warm bounce-light reflection on lower edge near court floor
+      const floorDist = Math.max(0, CFG.FLOOR_Y - (ball.y + ball.r));
+      if (floorDist < 120) {
+        const bounceAlpha = (1 - floorDist / 120) * 0.24;
+        const rimGlow = ctx.createRadialGradient(0, ball.r * 0.72, 2, 0, ball.r * 0.65, ball.r * 0.9);
+        rimGlow.addColorStop(0, "rgba(255, 198, 120, " + bounceAlpha.toFixed(3) + ")");
+        rimGlow.addColorStop(1, "rgba(255, 198, 120, 0)");
+        ctx.fillStyle = rimGlow;
+        ctx.beginPath();
+        ctx.arc(0, 0, ball.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       ctx.restore();
     }
