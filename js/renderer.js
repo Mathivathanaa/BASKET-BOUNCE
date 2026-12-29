@@ -200,8 +200,11 @@
         this.drawHoopFront(ctx, h, wave, rimFlash, scoreFlash);
       }
 
-      // Particles & floating callouts
+      // Particles, shockwave rings & floating callouts
       this.drawParticles(ctx, state.particles);
+      if (state.rings && state.rings.length) {
+        this.drawRings(ctx, state.rings);
+      }
       this.drawCallouts(ctx, state.callouts);
 
       // Optional Level 1 two-step rebound tutorial guide or Level 2 dual target HUD
@@ -1286,6 +1289,21 @@
           ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
           ctx.fill();
         }
+        ctx.restore();
+      }
+    }
+
+    drawRings(ctx, rings) {
+      for (let i = 0; i < rings.length; i++) {
+        const rg = rings[i];
+        const alpha = Math.max(0, rg.life / rg.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.85;
+        ctx.strokeStyle = rg.color;
+        ctx.lineWidth = 1.5 + alpha * 3;
+        ctx.beginPath();
+        ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
+        ctx.stroke();
         ctx.restore();
       }
     }

@@ -105,6 +105,7 @@
       this.trail = [];
       this.particles = [];
       this.callouts = [];
+      this.rings = [];
 
       // Pointer drag aiming state
       this.aiming = false;
@@ -232,6 +233,7 @@
 
       this.particles = [];
       this.callouts = [];
+      this.rings = [];
       this.trail = [];
       this.aiming = false;
       this.aimData = null;
@@ -728,6 +730,7 @@
       this.netWaves[side].phase = 0;
       this.rimFlashes[side] = 0.25;
       this.scoreFlashes[side] = 0.6;
+      this.spawnRing(scoredHoop.centerX, scoredHoop.rimY + 6, 78, color, 0.45);
       this.triggerShake(isSwish || isBounce ? 5 : 2.5, 0.2);
 
       if (isSwish || isBounce) {
@@ -880,6 +883,18 @@
           shape: "circle"
         });
       }
+    }
+
+    spawnRing(x, y, maxRadius, color, duration) {
+      this.rings.push({
+        x: x,
+        y: y,
+        r: 8,
+        maxR: maxRadius || 46,
+        color: color || "#ffe08a",
+        life: duration || 0.32,
+        maxLife: duration || 0.32
+      });
     }
 
     triggerShake(power, duration) {
@@ -1124,6 +1139,7 @@
           if (events.floorImpact > 140) {
             this.sound.playBounce(intensity);
             this.spawnDust(this.ball.x, CFG.FLOOR_Y, Math.round(3 + intensity * 5));
+            this.spawnRing(this.ball.x, CFG.FLOOR_Y, 26 + intensity * 24, "#ffd59a", 0.28);
           }
         }
         if (events.wallImpact > 140) {
@@ -1177,6 +1193,7 @@
           }
           this.sound.playBumper(Math.min(1, events.obstacleImpact / 540));
           if (events.strongestImpact && events.obstacleImpact > 140) {
+            this.spawnRing(events.strongestImpact.x, events.strongestImpact.y, 44, "#6ff4ff", 0.28);
             this.spawnSparks(
               events.strongestImpact.x,
               events.strongestImpact.y,
@@ -1249,6 +1266,18 @@
         if (p.rotSpeed) p.rot += p.rotSpeed * dt;
       }
 
+      // Expanding shockwave rings
+      for (let i = this.rings.length - 1; i >= 0; i--) {
+        const rg = this.rings[i];
+        rg.life -= dt;
+        if (rg.life <= 0) {
+          this.rings.splice(i, 1);
+          continue;
+        }
+        const t = 1 - rg.life / rg.maxLife;
+        rg.r = 8 + (rg.maxR - 8) * t;
+      }
+
       // Floating callouts
       for (let i = this.callouts.length - 1; i >= 0; i--) {
         const c = this.callouts[i];
@@ -1285,6 +1314,7 @@
         shakePower: this.shakePower,
         trail: this.trail,
         particles: this.particles,
+        rings: this.rings,
         callouts: this.callouts,
         streak: this.streak,
         aiming: this.aiming,
