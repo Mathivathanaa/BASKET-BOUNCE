@@ -128,10 +128,29 @@
         ctx.translate(sx, sy);
       }
 
+      const hoops = Array.isArray(state.hoops) ? state.hoops : [state.hoop];
+      const netWaves = state.netWaves || {};
+      const rimFlashes = state.rimFlashes || {};
+      const scoreFlashes = state.scoreFlashes || {};
+      const targetSide = state.player ? state.player.targetSide : "right";
+      const inThreeZone =
+        state.player &&
+        state.player.x >= CFG.THREE_PT_LEFT_X &&
+        state.player.x <= CFG.THREE_PT_RIGHT_X;
+
       this.drawBackground(ctx, state.time);
-      this.drawCourt(ctx, state.ball);
+      this.drawCourt(ctx, state.ball, state.player, inThreeZone);
       this.drawWalls(ctx);
-      this.drawHoopBack(ctx, state.hoop, state.netWave, state.rimFlash);
+
+      // Draw back layer of all hoops (backboards, stanchions, scoring zones, rear nets)
+      for (let i = 0; i < hoops.length; i++) {
+        const h = hoops[i];
+        const wave = netWaves[h.side] || state.netWave || { phase: 0, amp: 0 };
+        const rimFlash = rimFlashes[h.side] != null ? rimFlashes[h.side] : state.rimFlash || 0;
+        const scoreFlash = scoreFlashes[h.side] || 0;
+        const isTarget = h.side === targetSide;
+        this.drawHoopBack(ctx, h, wave, rimFlash, scoreFlash, isTarget, inThreeZone, state.time);
+      }
 
       // Aim guide & shadows
       this.drawBallShadow(ctx, state.ball);
@@ -162,8 +181,14 @@
         this.drawPowerMeter(ctx, state.player);
       }
 
-      // Front half of rim and net so ball passes INSIDE the hoop
-      this.drawHoopFront(ctx, state.hoop, state.netWave, state.rimFlash);
+      // Front half of rims and nets so ball passes INSIDE each hoop
+      for (let i = 0; i < hoops.length; i++) {
+        const h = hoops[i];
+        const wave = netWaves[h.side] || state.netWave || { phase: 0, amp: 0 };
+        const rimFlash = rimFlashes[h.side] != null ? rimFlashes[h.side] : state.rimFlash || 0;
+        const scoreFlash = scoreFlashes[h.side] || 0;
+        this.drawHoopFront(ctx, h, wave, rimFlash, scoreFlash);
+      }
 
       // Particles & floating callouts
       this.drawParticles(ctx, state.particles);
@@ -317,7 +342,7 @@
       ctx.fillRect(innerX, CFG.FLOOR_Y - 12, innerW, 2);
     }
 
-    drawCourt(ctx, ball) {
+    drawCourt(ctx, ball, player, inThreeZone) {
       const floorY = CFG.FLOOR_Y;
       const floorH = CFG.HEIGHT - floorY;
 
@@ -375,30 +400,60 @@
       ctx.fillStyle = sheen;
       ctx.fillRect(CFG.WALL_LEFT, floorY, CFG.WALL_RIGHT - CFG.WALL_LEFT, 34);
 
-      // Painted court key / lane on hoop side
-      const paintX = 635;
-      const paintW = CFG.WALL_RIGHT - paintX - 24;
+      // Painted scoring zones: Left & Right 2PT paint areas
+      const leftPaintX = CFG.WALL_LEFT + 12;
+      const rightPaintX = CFG.WALL_RIGHT - 12 - CFG.PAINT_WIDTH;
       ctx.fillStyle = "rgba(204, 62, 18, 0.48)";
-      ctx.fillRect(paintX, floorY + 3, paintW, 42);
+      ctx.fillRect(leftPaintX, floorY + 3, CFG.PAINT_WIDTH, 44);
+      ctx.fillRect(rightPaintX, floorY + 3, CFG.PAINT_WIDTH, 44);
       ctx.strokeStyle = "rgba(255, 248, 234, 0.85)";
       ctx.lineWidth = 3;
-      ctx.strokeRect(paintX, floorY + 3, paintW, 42);
+      ctx.strokeRect(leftPaintX, floorY + 3, CFG.PAINT_WIDTH, 44);
+      ctx.strokeRect(rightPaintX, floorY + 3, CFG.PAINT_WIDTH, 44);
+
+      // Center 3PT long-range scoring zone strip
+      const tLeft = CFG.THREE_PT_LEFT_X;
+      const tRight = CFG.THREE_PT_RIGHT_X;
+      ctx.fillStyle = inThreeZone
+        ? "rgba(255, 198, 70, 0.38)"
+        : "rgba(30, 58, 110, 0.36)";
+      ctx.fillRect(tLeft, floorY + 3, tRight - tLeft, 44);
+      ctx.strokeStyle = inThreeZone
+        ? "rgba(255, 230, 130, 0.95)"
+        : "rgba(255, 224, 155, 0.65)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(tLeft, floorY + 3);
+      ctx.lineTo(tLeft, floorY + 47);
+      ctx.moveTo(tRight, floorY + 3);
+      ctx.lineTo(tRight, floorY + 47);
+      ctx.stroke();
+
+      // Scoring zone labels painted directly into the hardwood floor
+      ctx.save();
+      ctx.font = "900 13px 'Segoe UI', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(255, 248, 232, 0.82)";
+      ctx.fillText("2PT ZONE", leftPaintX + CFG.PAINT_WIDTH * 0.5, floorY + 26);
+      ctx.fillText("2PT ZONE", rightPaintX + CFG.PAINT_WIDTH * 0.5, floorY + 26);
+      ctx.fillStyle = inThreeZone ? "#fff6cc" : "rgba(255, 226, 155, 0.9)";
+      ctx.fillText("3PT BONUS ZONE", (tLeft + tRight) * 0.5, floorY + 26);
+      ctx.restore();
 
       // Crisp white top baseline / court edge line
       ctx.fillStyle = "rgba(255, 248, 232, 0.92)";
       ctx.fillRect(CFG.WALL_LEFT, floorY, CFG.WALL_RIGHT - CFG.WALL_LEFT, 4);
 
-      // Center court line tick & shooter's zone ticks
-      ctx.fillStyle = "rgba(255, 248, 232, 0.8)";
-      ctx.fillRect(478, floorY, 4, 34); // half-court line
-      ctx.fillRect(360, floorY, 3, 24); // launch-zone limit tick
-      ctx.fillRect(135, floorY, 3, 24); // launch-zone start tick
+      // Center court line tick
+      ctx.fillStyle = "rgba(255, 248, 232, 0.72)";
+      ctx.fillRect(478, floorY, 4, 10);
 
-      // Painted center-court ellipse marker
-      ctx.strokeStyle = "rgba(255, 248, 232, 0.65)";
-      ctx.lineWidth = 3;
+      // Subtle painted center-court ellipse around 3PT label
+      ctx.strokeStyle = "rgba(255, 248, 232, 0.35)";
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.ellipse(480, floorY + 26, 46, 12, 0, 0, Math.PI * 2);
+      ctx.ellipse(480, floorY + 26, 74, 14, 0, 0, Math.PI * 2);
       ctx.stroke();
 
       // Floor front-edge trim (bottom border)
@@ -473,22 +528,30 @@
       ctx.fillRect(CFG.WALL_RIGHT, CFG.CEILING_Y, 2, CFG.FLOOR_Y - CFG.CEILING_Y);
     }
 
-    drawHoopBack(ctx, hoop, netWave, rimFlash) {
+    drawHoopBack(ctx, hoop, netWave, rimFlash, scoreFlash, isTarget, inThreeZone, time) {
       const board = hoop.board;
-
-      // Support stanchion arm to right wall
+      const isLeft = hoop.side === "left";
       const armY = hoop.rimY - 12;
-      ctx.fillStyle = "#262f47";
-      ctx.fillRect(board.x + board.w, armY, CFG.WALL_RIGHT - (board.x + board.w) + 6, 18);
-      ctx.fillStyle = "#3a4666";
-      ctx.fillRect(board.x + board.w, armY + 2, CFG.WALL_RIGHT - (board.x + board.w) + 6, 5);
 
-      // Angled support brace
+      // Support stanchion arm anchored to nearest side wall
+      const armX = isLeft ? CFG.WALL_LEFT - 6 : board.x + board.w;
+      const armW = isLeft ? board.x - (CFG.WALL_LEFT - 6) : CFG.WALL_RIGHT - (board.x + board.w) + 6;
+      ctx.fillStyle = "#262f47";
+      ctx.fillRect(armX, armY, armW, 18);
+      ctx.fillStyle = "#3a4666";
+      ctx.fillRect(armX, armY + 2, armW, 5);
+
+      // Angled steel support brace
       ctx.strokeStyle = "#20283d";
       ctx.lineWidth = 8;
       ctx.beginPath();
-      ctx.moveTo(board.x + board.w + 8, board.y + 34);
-      ctx.lineTo(CFG.WALL_RIGHT - 4, armY + 4);
+      if (isLeft) {
+        ctx.moveTo(board.x - 6, board.y + 34);
+        ctx.lineTo(CFG.WALL_LEFT + 4, armY + 4);
+      } else {
+        ctx.moveTo(board.x + board.w + 8, board.y + 34);
+        ctx.lineTo(CFG.WALL_RIGHT - 4, armY + 4);
+      }
       ctx.stroke();
 
       // Backboard vertical glass panel
@@ -499,24 +562,75 @@
       ctx.fillStyle = glassGrad;
       ctx.fillRect(board.x, board.y, board.w, board.h);
 
-      // Backboard outer trim
-      ctx.strokeStyle = "#1b243b";
-      ctx.lineWidth = 2.5;
+      // Backboard outer trim (glows warm on active target or green on score)
+      ctx.strokeStyle = scoreFlash > 0 ? "#39d98a" : isTarget ? "#ffbe5c" : "#1b243b";
+      ctx.lineWidth = scoreFlash > 0 || isTarget ? 3 : 2.5;
       ctx.strokeRect(board.x, board.y, board.w, board.h);
 
-      // Orange shooter's marker on front face of backboard
+      // Orange shooter's square marker on court-facing face of backboard
       ctx.fillStyle = "#ff5b1f";
-      ctx.fillRect(board.x, hoop.rimY - 40, 4, 38);
+      if (isLeft) {
+        ctx.fillRect(board.x + board.w - 4, hoop.rimY - 40, 4, 38);
+      } else {
+        ctx.fillRect(board.x, hoop.rimY - 40, 4, 38);
+      }
 
-      // Top/bottom rim mounting plate
+      // Rim mounting bracket connecting rim to backboard
       ctx.fillStyle = "#b93300";
-      ctx.fillRect(hoop.rimRightX - 2, hoop.rimY - 5, CFG.BOARD_OFFSET_X + 4, 10);
+      if (isLeft) {
+        ctx.fillRect(board.x + board.w - 2, hoop.rimY - 5, CFG.BOARD_OFFSET_X + 4, 10);
+      } else {
+        ctx.fillRect(hoop.rimRightX - 2, hoop.rimY - 5, CFG.BOARD_OFFSET_X + 4, 10);
+      }
+
+      // Glowing rim scoring zone band & value indicator
+      const zone = hoop.scoringZone;
+      const pulse = 0.2 + 0.1 * Math.sin((time || 0) * 4.5);
+      ctx.save();
+      if (scoreFlash > 0) {
+        ctx.fillStyle = "rgba(57, 217, 138, 0.45)";
+        ctx.strokeStyle = "#39d98a";
+      } else if (isTarget) {
+        ctx.fillStyle = inThreeZone
+          ? "rgba(255, 214, 70, " + (pulse + 0.08).toFixed(3) + ")"
+          : "rgba(255, 165, 50, " + pulse.toFixed(3) + ")";
+        ctx.strokeStyle = inThreeZone ? "rgba(255, 232, 128, 0.9)" : "rgba(255, 192, 92, 0.72)";
+      } else {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+      }
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 4]);
+      ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
+      ctx.strokeRect(zone.x, zone.y, zone.w, zone.h);
+      ctx.restore();
+
+      // Compact floating zone tag above target hoop
+      if (isTarget || scoreFlash > 0) {
+        const tagText = scoreFlash > 0 ? "SCORE!" : inThreeZone ? "+3 ZONE" : "+2 ZONE";
+        const tagY = hoop.rimY - 26;
+        ctx.save();
+        ctx.font = "800 11px 'Segoe UI', system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const tw = ctx.measureText(tagText).width + 14;
+        ctx.fillStyle = scoreFlash > 0 ? "rgba(20, 120, 72, 0.9)" : "rgba(14, 20, 38, 0.82)";
+        ctx.strokeStyle = scoreFlash > 0 ? "#5ef0aa" : inThreeZone ? "#ffe066" : "#ffb347";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(hoop.centerX - tw * 0.5, tagY - 9, tw, 18, 9);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = scoreFlash > 0 ? "#e8fff3" : inThreeZone ? "#fff2a8" : "#ffd694";
+        ctx.fillText(tagText, hoop.centerX, tagY + 0.5);
+        ctx.restore();
+      }
 
       // Rear net mesh strands
       this.drawNetLayer(ctx, hoop, netWave, "back");
 
       // Back rim lip shadow/ellipse
-      ctx.strokeStyle = rimFlash > 0 ? "#ffd166" : "#d93d0b";
+      ctx.strokeStyle = scoreFlash > 0 ? "#39d98a" : rimFlash > 0 ? "#ffd166" : "#d93d0b";
       ctx.lineWidth = 7;
       ctx.lineCap = "round";
       ctx.beginPath();
@@ -525,12 +639,12 @@
       ctx.stroke();
     }
 
-    drawHoopFront(ctx, hoop, netWave, rimFlash) {
+    drawHoopFront(ctx, hoop, netWave, rimFlash, scoreFlash) {
       // Front net strands
       this.drawNetLayer(ctx, hoop, netWave, "front");
 
       // Front rim bar
-      const rimColor = rimFlash > 0 ? "#ffe066" : "#ff5a1f";
+      const rimColor = scoreFlash > 0 ? "#4bf0a4" : rimFlash > 0 ? "#ffe066" : "#ff5a1f";
       ctx.strokeStyle = rimColor;
       ctx.lineWidth = 8;
       ctx.lineCap = "round";
@@ -549,7 +663,7 @@
 
       // End cap circles matching physics rim colliders
       [hoop.rimLeftX, hoop.rimRightX].forEach(function (rx) {
-        ctx.fillStyle = rimFlash > 0 ? "#fff3b0" : "#ff7338";
+        ctx.fillStyle = scoreFlash > 0 ? "#b8ffdb" : rimFlash > 0 ? "#fff3b0" : "#ff7338";
         ctx.beginPath();
         ctx.arc(rx, hoop.rimY, hoop.rimRadius, 0, Math.PI * 2);
         ctx.fill();

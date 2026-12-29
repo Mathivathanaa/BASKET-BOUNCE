@@ -41,26 +41,33 @@
     MAX_DRAG: 175,
     MAX_LAUNCH_SPEED: 1220,
 
-    // Hoop geometry
-    HOOP_BASE_X: 775,
+    // Hoop geometry (dual full-court hoops)
+    HOOP_BASE_X: 828,
+    HOOP_LEFT_X: 132,
+    HOOP_RIGHT_X: 828,
     HOOP_BASE_Y: 268,
 
+    // Court floor scoring zones
+    THREE_PT_LEFT_X: 340,
+    THREE_PT_RIGHT_X: 620,
+    PAINT_WIDTH: 212,
+
     // Player character properties
-    PLAYER_SPAWN_X: 210,
-    PLAYER_MIN_X: 74,
-    PLAYER_MAX_X: 600,
-    PLAYER_SPEED: 300,
+    PLAYER_SPAWN_X: 300,
+    PLAYER_MIN_X: 108,
+    PLAYER_MAX_X: 852,
+    PLAYER_SPEED: 305,
     PLAYER_JUMP_SPEED: -545,
     PLAYER_GRAVITY: 1480,
     PLAYER_HEIGHT: 102,
     PLAYER_CHARGE_RATE: 1.08,   // full charge in ~0.92s
-    RIM_WIDTH: 88,
+    RIM_WIDTH: 84,
     RIM_RADIUS: 6,
     BOARD_OFFSET_X: 12,
     BOARD_WIDTH: 12,
-    BOARD_HEIGHT: 128,
+    BOARD_HEIGHT: 130,
     BOARD_TOP_OFFSET: 100,  // above rimY
-    NET_HEIGHT: 62,
+    NET_HEIGHT: 60,
 
     // Shot timeout & rules
     SHOT_MAX_DURATION: 4.6,

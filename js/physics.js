@@ -4,15 +4,36 @@
   const BasketBounce = (global.BasketBounce = global.BasketBounce || {});
   const CFG = BasketBounce.CONFIG;
 
-  function buildHoopGeometry(centerX, rimY) {
+  function buildHoopGeometry(centerX, rimY, side) {
+    const hoopSide = side === "left" ? "left" : "right";
     const halfRim = CFG.RIM_WIDTH * 0.5;
     const rimLeftX = centerX - halfRim;
     const rimRightX = centerX + halfRim;
-    const boardX = rimRightX + CFG.BOARD_OFFSET_X;
     const boardTop = rimY - CFG.BOARD_TOP_OFFSET;
     const boardBottom = boardTop + CFG.BOARD_HEIGHT;
 
+    let boardX;
+    let poleRect;
+    if (hoopSide === "left") {
+      boardX = rimLeftX - CFG.BOARD_OFFSET_X - CFG.BOARD_WIDTH;
+      poleRect = {
+        x: CFG.WALL_LEFT - 12,
+        y: rimY - 12,
+        w: boardX - (CFG.WALL_LEFT - 12),
+        h: 18
+      };
+    } else {
+      boardX = rimRightX + CFG.BOARD_OFFSET_X;
+      poleRect = {
+        x: boardX + CFG.BOARD_WIDTH,
+        y: rimY - 12,
+        w: CFG.WALL_RIGHT - (boardX + CFG.BOARD_WIDTH) + 12,
+        h: 18
+      };
+    }
+
     return {
+      side: hoopSide,
       centerX: centerX,
       rimY: rimY,
       rimLeftX: rimLeftX,
@@ -24,6 +45,13 @@
         w: CFG.BOARD_WIDTH,
         h: CFG.BOARD_HEIGHT,
         bottom: boardBottom
+      },
+      poleRect: poleRect,
+      scoringZone: {
+        x: rimLeftX + 5,
+        y: rimY - 10,
+        w: CFG.RIM_WIDTH - 10,
+        h: 26
       },
       netHeight: CFG.NET_HEIGHT
     };
@@ -140,7 +168,8 @@
   /**
    * Advances ball physics with sub-stepping and returns detailed collision/scoring events.
    */
-  function stepBall(ball, hoop, dt) {
+  function stepBall(ball, hoopOrHoops, dt) {
+    const hoops = Array.isArray(hoopOrHoops) ? hoopOrHoops : [hoopOrHoops];
     const events = {
       floorImpact: 0,
       wallImpact: 0,
@@ -148,6 +177,8 @@
       rimImpact: 0,
       strongestImpact: null,
       scored: false,
+      scoredHoopSide: null,
+      hitHoopSide: null,
       enteredNet: false
     };
 
@@ -255,65 +286,77 @@
         }
       }
 
-      // Backboard collision
-      const boardHit = resolveCircleRect(ball, hoop.board, CFG.BOARD_BOUNCE);
-      if (boardHit) {
-        if (boardHit.impact > events.boardImpact) events.boardImpact = boardHit.impact;
-        recordImpact(boardHit);
-      }
+      // Backboards, stanchion poles, rims & scoring zones for all court hoops
+      for (let h = 0; h < hoops.length; h++) {
+        const hoop = hoops[h];
 
-      // Hoop mounting pole behind backboard (prevents passing behind through pole)
-      const poleRect = {
-        x: hoop.board.x + hoop.board.w,
-        y: hoop.rimY - 12,
-        w: CFG.WALL_RIGHT - (hoop.board.x + hoop.board.w) + 12,
-        h: 18
-      };
-      const poleHit = resolveCircleRect(ball, poleRect, CFG.BOARD_BOUNCE * 0.85);
-      if (poleHit) {
-        if (poleHit.impact > events.boardImpact) events.boardImpact = poleHit.impact;
-        recordImpact(poleHit);
-      }
+        // Backboard collision
+        const boardHit = resolveCircleRect(ball, hoop.board, CFG.BOARD_BOUNCE);
+        if (boardHit) {
+          if (boardHit.impact > events.boardImpact) {
+            events.boardImpact = boardHit.impact;
+            events.hitHoopSide = hoop.side;
+          }
+          recordImpact(boardHit);
+        }
 
-      // Front and back rim lip collisions
-      const rimHitLeft = resolveCirclePoint(
-        ball,
-        hoop.rimLeftX,
-        hoop.rimY,
-        hoop.rimRadius,
-        CFG.RIM_BOUNCE
-      );
-      const rimHitRight = resolveCirclePoint(
-        ball,
-        hoop.rimRightX,
-        hoop.rimY,
-        hoop.rimRadius,
-        CFG.RIM_BOUNCE
-      );
-      if (rimHitLeft) {
-        if (rimHitLeft.impact > events.rimImpact) events.rimImpact = rimHitLeft.impact;
-        recordImpact(rimHitLeft);
-      }
-      if (rimHitRight) {
-        if (rimHitRight.impact > events.rimImpact) events.rimImpact = rimHitRight.impact;
-        recordImpact(rimHitRight);
-      }
+        // Hoop mounting pole behind backboard
+        const poleHit = resolveCircleRect(ball, hoop.poleRect, CFG.BOARD_BOUNCE * 0.85);
+        if (poleHit) {
+          if (poleHit.impact > events.boardImpact) {
+            events.boardImpact = poleHit.impact;
+            events.hitHoopSide = hoop.side;
+          }
+          recordImpact(poleHit);
+        }
 
-      // Scoring detection: ball crosses downward through the rim opening
-      if (
-        !ball.scoredThisShot &&
-        ball.vy > 0 &&
-        prevY <= hoop.rimY &&
-        ball.y > hoop.rimY &&
-        ball.x > hoop.rimLeftX + 5 &&
-        ball.x < hoop.rimRightX - 5
-      ) {
-        events.scored = true;
-        events.enteredNet = true;
-        // Soft net drag as the ball zips through
-        ball.vx *= 0.72;
-        ball.vy *= 0.88;
-        ball.spin *= 0.6;
+        // Front and back rim lip collisions
+        const rimHitLeft = resolveCirclePoint(
+          ball,
+          hoop.rimLeftX,
+          hoop.rimY,
+          hoop.rimRadius,
+          CFG.RIM_BOUNCE
+        );
+        const rimHitRight = resolveCirclePoint(
+          ball,
+          hoop.rimRightX,
+          hoop.rimY,
+          hoop.rimRadius,
+          CFG.RIM_BOUNCE
+        );
+        if (rimHitLeft) {
+          if (rimHitLeft.impact > events.rimImpact) {
+            events.rimImpact = rimHitLeft.impact;
+            events.hitHoopSide = hoop.side;
+          }
+          recordImpact(rimHitLeft);
+        }
+        if (rimHitRight) {
+          if (rimHitRight.impact > events.rimImpact) {
+            events.rimImpact = rimHitRight.impact;
+            events.hitHoopSide = hoop.side;
+          }
+          recordImpact(rimHitRight);
+        }
+
+        // Scoring detection: ball crosses downward through the hoop scoring zone
+        if (
+          !ball.scoredThisShot &&
+          ball.vy > 0 &&
+          prevY <= hoop.rimY &&
+          ball.y > hoop.rimY &&
+          ball.x > hoop.rimLeftX + 5 &&
+          ball.x < hoop.rimRightX - 5
+        ) {
+          events.scored = true;
+          events.scoredHoopSide = hoop.side;
+          events.enteredNet = true;
+          // Soft net drag as the ball zips through
+          ball.vx *= 0.72;
+          ball.vy *= 0.88;
+          ball.spin *= 0.6;
+        }
       }
     }
 

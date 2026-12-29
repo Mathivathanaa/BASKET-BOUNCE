@@ -66,10 +66,18 @@
       this.hoopTargetY = CFG.HOOP_BASE_Y;
       this.hoopMoving = false;
       this.hoopPhase = 0;
-      this.hoop = Physics.buildHoopGeometry(CFG.HOOP_BASE_X, this.hoopY);
+      this.hoopLeft = Physics.buildHoopGeometry(CFG.HOOP_LEFT_X, this.hoopY, "left");
+      this.hoopRight = Physics.buildHoopGeometry(CFG.HOOP_RIGHT_X, this.hoopY, "right");
+      this.hoops = [this.hoopLeft, this.hoopRight];
+      this.hoop = this.hoopRight;
 
-      this.netWave = { phase: 0, amp: 0 };
-      this.rimFlash = 0;
+      this.netWaves = {
+        left: { phase: 0, amp: 0 },
+        right: { phase: 0, amp: 0 }
+      };
+      this.rimFlashes = { left: 0, right: 0 };
+      this.scoreFlashes = { left: 0, right: 0 };
+      this.shotOriginX = CFG.PLAYER_SPAWN_X;
       this.shakeTime = 0;
       this.shakePower = 0;
 
@@ -182,7 +190,16 @@
       this.hoopTargetY = CFG.HOOP_BASE_Y;
       this.hoopMoving = false;
       this.hoopPhase = 0;
-      this.hoop = Physics.buildHoopGeometry(CFG.HOOP_BASE_X, this.hoopY);
+      this.hoopLeft = Physics.buildHoopGeometry(CFG.HOOP_LEFT_X, this.hoopY, "left");
+      this.hoopRight = Physics.buildHoopGeometry(CFG.HOOP_RIGHT_X, this.hoopY, "right");
+      this.hoops = [this.hoopLeft, this.hoopRight];
+      this.hoop = this.hoopRight;
+      this.netWaves = {
+        left: { phase: 0, amp: 0 },
+        right: { phase: 0, amp: 0 }
+      };
+      this.rimFlashes = { left: 0, right: 0 };
+      this.scoreFlashes = { left: 0, right: 0 };
 
       this.particles = [];
       this.callouts = [];
@@ -476,6 +493,7 @@
       this.ball.vx = vx;
       this.ball.vy = vy;
       this.ball.spin = vx > 0 ? -5.8 : 5.8; // Natural backspin
+      this.shotOriginX = this.player.x;
       this.trail = [];
       this.player.triggerShootPose();
 
@@ -488,7 +506,10 @@
       this.sound.playRelease();
     }
 
-    handleScore() {
+    handleScore(scoredSide) {
+      const side = scoredSide === "left" ? "left" : "right";
+      const scoredHoop = side === "left" ? this.hoopLeft : this.hoopRight;
+
       this.ball.scoredThisShot = true;
       this.shotsMade += 1;
       this.streak += 1;
@@ -499,10 +520,12 @@
       const isSwish = !this.ball.hitRim && !this.ball.hitBoard;
       const isBounce = this.ball.hitFloor;
       const isBank = this.ball.hitBoard && !isBounce;
+      const isThree =
+        this.shotOriginX >= CFG.THREE_PT_LEFT_X && this.shotOriginX <= CFG.THREE_PT_RIGHT_X;
 
-      let points = CFG.SCORE_BASE;
-      let label = "SCORE!";
-      let color = "#ffe066";
+      let points = isThree ? 3 : CFG.SCORE_BASE;
+      let label = isThree ? "THREE!" : "SCORE!";
+      let color = isThree ? "#ffe066" : "#ffd080";
       const subParts = [];
 
       if (isBounce) {
@@ -512,12 +535,12 @@
         this.bounceShots += 1;
       } else if (isSwish) {
         points += CFG.SCORE_SWISH_BONUS;
-        label = "SWISH!";
+        label = isThree ? "3PT SWISH!" : "SWISH!";
         color = "#ffb347";
         this.swishes += 1;
       } else if (isBank) {
         points += CFG.SCORE_BANK_BONUS;
-        label = "BANK!";
+        label = isThree ? "3PT BANK!" : "BANK!";
         color = "#80d8ff";
       }
 
@@ -535,30 +558,34 @@
         this.saveBest(this.mode, this.bestScore);
       }
 
-      // Visual & audio celebration
-      this.netWave.amp = 1.15;
-      this.netWave.phase = 0;
-      this.rimFlash = 0.25;
+      // Visual & audio celebration on the specific hoop that scored
+      this.netWaves[side].amp = 1.18;
+      this.netWaves[side].phase = 0;
+      this.rimFlashes[side] = 0.25;
+      this.scoreFlashes[side] = 0.6;
       this.triggerShake(isSwish || isBounce ? 5 : 2.5, 0.2);
 
       if (isSwish || isBounce) {
         this.sound.playSwish();
         this.sound.playScore(true);
-        this.spawnConfetti(this.hoop.centerX, this.hoop.rimY + 12, isBounce ? 32 : 26);
+        this.spawnConfetti(scoredHoop.centerX, scoredHoop.rimY + 12, isBounce ? 32 : 26);
       } else {
         this.sound.playSwish();
         this.sound.playScore(false);
-        this.spawnConfetti(this.hoop.centerX, this.hoop.rimY + 12, 16);
+        this.spawnConfetti(scoredHoop.centerX, scoredHoop.rimY + 12, 16);
       }
 
-      this.addCallout(this.hoop.centerX, this.hoop.rimY - 56, label, subParts.join("  •  "), color);
+      this.addCallout(scoredHoop.centerX, scoredHoop.rimY - 56, label, subParts.join("  •  "), color);
+
+      // Flip active target hoop to the opposite end for fun full-court action
+      this.player.targetSide = side === "left" ? "right" : "left";
 
       // Dynamic hoop difficulty in Arcade & Classic
       if (this.mode !== "free") {
         if (this.shotsMade >= 4) {
           this.hoopMoving = true;
         } else {
-          this.hoopTargetY = CFG.HOOP_BASE_Y + (Math.random() - 0.5) * 60;
+          this.hoopTargetY = CFG.HOOP_BASE_Y + (Math.random() - 0.5) * 56;
         }
       }
 
@@ -699,24 +726,35 @@
     update(dt) {
       this.time += dt;
 
-      // Hoop movement / easing
+      // Hoop movement / easing (active pair)
       if (this.hoopMoving && this.phase === "playing") {
         this.hoopPhase += dt * 1.15;
-        this.hoopY = CFG.HOOP_BASE_Y + Math.sin(this.hoopPhase) * 58;
+        this.hoopY = CFG.HOOP_BASE_Y + Math.sin(this.hoopPhase) * 52;
       } else {
         this.hoopY += (this.hoopTargetY - this.hoopY) * Math.min(1, dt * 4);
       }
-      this.hoop = Physics.buildHoopGeometry(CFG.HOOP_BASE_X, this.hoopY);
+      this.hoopLeft = Physics.buildHoopGeometry(CFG.HOOP_LEFT_X, this.hoopY, "left");
+      this.hoopRight = Physics.buildHoopGeometry(CFG.HOOP_RIGHT_X, this.hoopY, "right");
+      this.hoops = [this.hoopLeft, this.hoopRight];
+      this.hoop = this.player.targetSide === "left" ? this.hoopLeft : this.hoopRight;
 
-      // Net wave decay
-      if (this.netWave.amp > 0.005) {
-        this.netWave.phase += dt * 18;
-        this.netWave.amp *= Math.pow(0.08, dt);
-      } else {
-        this.netWave.amp = 0;
-      }
+      // Net wave & flash decay for both hoops
+      ["left", "right"].forEach(function (side) {
+        const w = this.netWaves[side];
+        if (w.amp > 0.005) {
+          w.phase += dt * 18;
+          w.amp *= Math.pow(0.08, dt);
+        } else {
+          w.amp = 0;
+        }
+        if (this.rimFlashes[side] > 0) {
+          this.rimFlashes[side] = Math.max(0, this.rimFlashes[side] - dt);
+        }
+        if (this.scoreFlashes[side] > 0) {
+          this.scoreFlashes[side] = Math.max(0, this.scoreFlashes[side] - dt);
+        }
+      }, this);
 
-      if (this.rimFlash > 0) this.rimFlash = Math.max(0, this.rimFlash - dt);
       if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
 
       // Arcade countdown
@@ -769,7 +807,7 @@
       // Ball physics update
       if (this.ball.inFlight) {
         this.ball.flightTime += dt;
-        const events = Physics.stepBall(this.ball, this.hoop, dt);
+        const events = Physics.stepBall(this.ball, this.hoops, dt);
 
         // Smooth elastic spring recovery for impact squash & stretch
         if (this.ball.squash > 0.002) {
@@ -822,7 +860,8 @@
         if (events.rimImpact > 0) {
           this.ball.hitRim = true;
           this.ball.bounceCount += 1;
-          this.rimFlash = 0.14;
+          const rimSide = events.hitHoopSide || this.player.targetSide || "right";
+          this.rimFlashes[rimSide] = 0.14;
           this.sound.playRim(Math.min(1, events.rimImpact / 580));
           if (events.strongestImpact && events.rimImpact > 170) {
             this.spawnSparks(
@@ -839,7 +878,7 @@
           }
         }
         if (events.scored) {
-          this.handleScore();
+          this.handleScore(events.scoredHoopSide);
         }
 
         // Record motion trail
@@ -905,8 +944,10 @@
         player: this.player,
         ball: this.ball,
         hoop: this.hoop,
-        netWave: this.netWave,
-        rimFlash: this.rimFlash,
+        hoops: this.hoops,
+        netWaves: this.netWaves,
+        rimFlashes: this.rimFlashes,
+        scoreFlashes: this.scoreFlashes,
         shakeTime: this.shakeTime,
         shakePower: this.shakePower,
         trail: this.trail,

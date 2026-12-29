@@ -11,7 +11,8 @@
       this.vx = 0;
       this.vy = 0;
       this.grounded = true;
-      this.facing = 1; // 1 = right (toward hoop), -1 = left
+      this.facing = 1; // 1 = right, -1 = left
+      this.targetSide = "right"; // active hoop side for keyboard shots
       this.runCycle = 0;
       this.dribblePhase = 0;
       this.shootPoseTimer = 0;
@@ -29,6 +30,7 @@
       this.vy = 0;
       this.grounded = true;
       this.facing = 1;
+      this.targetSide = "right";
       this.runCycle = 0;
       this.shootPoseTimer = 0;
       this.shootPower = 0;
@@ -46,7 +48,7 @@
     }
 
     triggerShootPose() {
-      this.facing = 1;
+      this.facing = this.targetSide === "left" ? -1 : 1;
       this.shootPoseTimer = 0.48;
       this.charging = false;
       this.shootPower = 0;
@@ -100,13 +102,14 @@
       // Ease squash/stretch back to 1
       this.squash += (1 - this.squash) * Math.min(1, dt * 12);
 
-      // Facing direction: always face hoop when holding ball idle or shooting
+      // Facing direction follows target hoop when charging/shooting or movement direction when running
       if (this.charging || isAiming || this.shootPoseTimer > 0) {
-        this.facing = 1;
+        this.facing = this.targetSide === "left" ? -1 : 1;
       } else if (moveDir !== 0) {
         this.facing = moveDir;
+        this.targetSide = moveDir < 0 ? "left" : "right";
       } else {
-        this.facing = 1;
+        this.facing = this.targetSide === "left" ? -1 : 1;
       }
 
       // Running leg cycle
@@ -171,11 +174,14 @@
      */
     computeKeyboardShot(hoop, power) {
       const anchor = this.getBallAnchor(false);
-      const dx = Math.max(120, hoop.centerX - anchor.x);
+      const rawDx = hoop.centerX - anchor.x;
+      const dir = rawDx >= 0 ? 1 : -1;
+      const dist = Math.max(115, Math.abs(rawDx));
+      const dx = dir * dist;
       const dy = hoop.rimY - anchor.y; // negative (hoop is above ball)
 
       // Choose a comfortable flight time scaling with distance to the hoop
-      const baseFlightTime = Math.max(0.72, Math.min(1.26, 0.54 + dx / 840));
+      const baseFlightTime = Math.max(0.72, Math.min(1.26, 0.54 + dist / 840));
       // Solve ballistic velocity compensating for linear air drag (k = CFG.AIR_DRAG)
       const k = CFG.AIR_DRAG;
       const damp = (1 - Math.exp(-k * baseFlightTime)) / k;
