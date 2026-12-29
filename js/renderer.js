@@ -142,9 +142,14 @@
       this.drawCourt(ctx, state.ball, state.player, inThreeZone);
       this.drawWalls(ctx);
 
-      // Static rebound obstacles (angled deflectors & round bumpers)
+      // Static & moving rebound obstacles (angled deflectors, round bumpers, moving blockers)
       if (state.obstacles && state.obstacles.length) {
         this.drawObstacles(ctx, state.obstacles, state.obstacleFlashes || {}, state.time);
+      }
+
+      // Active shooting hazards (pulsing red danger bars)
+      if (state.hazards && state.hazards.length) {
+        this.drawHazards(ctx, state.hazards, state.time);
       }
 
       // Draw back layer of all hoops (backboards, stanchions, scoring zones, rear nets)
@@ -1314,6 +1319,59 @@
           ctx.fillStyle = "#ffffff";
           ctx.fillText(c.subText, 0, 26);
         }
+        ctx.restore();
+      }
+    }
+
+    drawHazards(ctx, hazards, time) {
+      const pulse = 0.65 + 0.35 * Math.sin((time || 0) * 7.5);
+      for (let i = 0; i < hazards.length; i++) {
+        const hz = hazards[i];
+        const hw = hz.w * 0.5;
+        const hh = hz.h * 0.5;
+
+        ctx.save();
+        ctx.translate(hz.x, hz.y);
+
+        // Subtle danger halo
+        ctx.fillStyle = "rgba(255, 62, 76, " + (0.2 + pulse * 0.22).toFixed(3) + ")";
+        ctx.beginPath();
+        ctx.roundRect(-hw - 6, -hh - 6, hz.w + 12, hz.h + 12, 9);
+        ctx.fill();
+
+        // Main hazard bar
+        ctx.fillStyle = "#c91e34";
+        ctx.strokeStyle = "#ff8594";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-hw, -hh, hz.w, hz.h, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        // Diagonal warning stripes
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(-hw + 2, -hh + 2, hz.w - 4, hz.h - 4, 4);
+        ctx.clip();
+        ctx.fillStyle = "rgba(255, 224, 130, 0.42)";
+        for (let sx = -hw - 12; sx < hw + 12; sx += 16) {
+          ctx.beginPath();
+          ctx.moveTo(sx, -hh);
+          ctx.lineTo(sx + 7, -hh);
+          ctx.lineTo(sx + 2, hh);
+          ctx.lineTo(sx - 5, hh);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Compact X label in center
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "900 10px 'Segoe UI', system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("HAZARD", 0, 0.5);
+
         ctx.restore();
       }
     }

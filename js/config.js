@@ -135,6 +135,59 @@
       }
     ],
 
+    // Moving obstacles (rebound blockers that challenge shot timing)
+    MOVING_OBSTACLES: [
+      {
+        id: "mover_left",
+        type: "panel",
+        baseX: 350,
+        baseY: 255,
+        x: 350,
+        y: 255,
+        w: 18,
+        h: 72,
+        angle: 0,
+        ampX: 0,
+        ampY: 78,
+        speed: 1.55,
+        phase: 0,
+        restitution: 0.94
+      },
+      {
+        id: "mover_right",
+        type: "panel",
+        baseX: 610,
+        baseY: 255,
+        x: 610,
+        y: 255,
+        w: 18,
+        h: 72,
+        angle: 0,
+        ampX: 0,
+        ampY: 78,
+        speed: 1.55,
+        phase: Math.PI,
+        restitution: 0.94
+      }
+    ],
+
+    // Hazards (touching resets the shot, breaks streak, and costs a life in Classic)
+    HAZARDS: [
+      {
+        id: "hazard_center",
+        baseX: 480,
+        baseY: 195,
+        x: 480,
+        y: 195,
+        w: 76,
+        h: 14,
+        ampX: 52,
+        ampY: 0,
+        speed: 1.25,
+        phase: 0
+      }
+    ],
+
     // Level 1: Two-step rebound tutorial layout
     LEVEL_1: {
       steps: [

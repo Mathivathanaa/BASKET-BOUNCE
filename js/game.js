@@ -81,6 +81,12 @@
       this.rimFlashes = { left: 0, right: 0 };
       this.scoreFlashes = { left: 0, right: 0 };
       this.obstacles = CFG.OBSTACLES;
+      this.movingObstacles = (CFG.MOVING_OBSTACLES || []).map(function (o) {
+        return Object.assign({}, o);
+      });
+      this.hazards = (CFG.HAZARDS || []).map(function (h) {
+        return Object.assign({}, h);
+      });
       this.obstacleFlashes = {};
       this.shotOriginX = CFG.PLAYER_SPAWN_X;
       this.shakeTime = 0;
@@ -907,6 +913,21 @@
         }
       }, this);
 
+      // Update moving obstacles & hazards (active in Level 2 or after Level 1 tutorial)
+      const moversActive = this.levelNumber >= 2 || this.levelStep >= 3;
+      if (moversActive) {
+        for (let i = 0; i < this.movingObstacles.length; i++) {
+          const m = this.movingObstacles[i];
+          m.x = m.baseX + Math.sin(this.time * m.speed + m.phase) * m.ampX;
+          m.y = m.baseY + Math.sin(this.time * m.speed + m.phase) * m.ampY;
+        }
+        for (let j = 0; j < this.hazards.length; j++) {
+          const hz = this.hazards[j];
+          hz.x = hz.baseX + Math.sin(this.time * hz.speed + hz.phase) * hz.ampX;
+          hz.y = hz.baseY + Math.sin(this.time * hz.speed + hz.phase) * hz.ampY;
+        }
+      }
+
       if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
 
       // Arcade countdown
@@ -964,7 +985,35 @@
       // Ball physics update
       if (this.ball.inFlight) {
         this.ball.flightTime += dt;
-        const events = Physics.stepBall(this.ball, this.hoops, dt, this.player, this.obstacles);
+        const activeObstacles =
+          this.levelNumber >= 2 || this.levelStep >= 3
+            ? this.obstacles.concat(this.movingObstacles)
+            : this.obstacles;
+        const events = Physics.stepBall(this.ball, this.hoops, dt, this.player, activeObstacles);
+
+        // Check hazard collisions when active
+        if ((this.levelNumber >= 2 || this.levelStep >= 3) && !this.ball.scoredThisShot) {
+          for (let h = 0; h < this.hazards.length; h++) {
+            const hz = this.hazards[h];
+            const hw = hz.w * 0.5;
+            const hh = hz.h * 0.5;
+            const cx = Math.max(hz.x - hw, Math.min(this.ball.x, hz.x + hw));
+            const cy = Math.max(hz.y - hh, Math.min(this.ball.y, hz.y + hh));
+            const dx = this.ball.x - cx;
+            const dy = this.ball.y - cy;
+            if (dx * dx + dy * dy <= this.ball.r * this.ball.r) {
+              this.triggerShake(4.5, 0.22);
+              this.sound.playRim(1);
+              this.spawnSparks(cx, cy, 0, -1, 10, "#ff5b6b");
+              this.addCallout(this.ball.x, this.ball.y - 30, "HAZARD!", "Shot reset", "#ff6b78");
+              this.handleMiss();
+              if (this.phase === "playing") {
+                this.resetBall(false);
+              }
+              break;
+            }
+          }
+        }
 
         // Smooth elastic spring recovery for impact squash & stretch
         if (this.ball.squash > 0.002) {
@@ -1131,7 +1180,11 @@
         ball: this.ball,
         hoop: this.hoop,
         hoops: this.hoops,
-        obstacles: this.obstacles,
+        obstacles:
+          this.levelNumber >= 2 || this.levelStep >= 3
+            ? this.obstacles.concat(this.movingObstacles)
+            : this.obstacles,
+        hazards: this.levelNumber >= 2 || this.levelStep >= 3 ? this.hazards : [],
         obstacleFlashes: this.obstacleFlashes,
         netWaves: this.netWaves,
         rimFlashes: this.rimFlashes,
