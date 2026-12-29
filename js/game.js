@@ -132,6 +132,7 @@
         hitRim: false,
         hitBoard: false,
         hitFloor: false,
+        hitWall: false,
         hitObstacle: false
       };
     }
@@ -582,10 +583,12 @@
         this.bestStreak = this.streak;
       }
 
-      const isSwish = !this.ball.hitRim && !this.ball.hitBoard && !this.ball.hitObstacle;
+      const isWall = this.ball.hitWall;
+      const isSwish =
+        !this.ball.hitRim && !this.ball.hitBoard && !this.ball.hitObstacle && !isWall;
       const isBounce = this.ball.hitFloor;
       const isObstacle = this.ball.hitObstacle;
-      const isBank = this.ball.hitBoard && !isBounce && !isObstacle;
+      const isBank = (this.ball.hitBoard || isWall) && !isBounce && !isObstacle;
       const isThree =
         this.shotOriginX >= CFG.THREE_PT_LEFT_X && this.shotOriginX <= CFG.THREE_PT_RIGHT_X;
 
@@ -611,8 +614,9 @@
         this.swishes += 1;
       } else if (isBank) {
         points += CFG.SCORE_BANK_BONUS;
-        label = isThree ? "3PT BANK!" : "BANK!";
+        label = isWall ? "WALL BANK!" : isThree ? "3PT BANK!" : "BANK!";
         color = "#80d8ff";
+        if (isWall) this.bounceShots += 1;
       }
 
       if (this.streak >= 3) {
@@ -928,6 +932,7 @@
           }
         }
         if (events.wallImpact > 140) {
+          this.ball.hitWall = true;
           this.ball.bounceCount += 1;
           this.sound.playBounce(Math.min(1, events.wallImpact / 820) * 0.8);
           if (events.strongestImpact) {
