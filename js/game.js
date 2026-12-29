@@ -99,6 +99,7 @@
       this.aimData = null;
 
       this.hasShotOnce = false;
+      this.levelStep = 1; // Level 1 two-step rebound tutorial: 1 -> 2 -> 3 (done)
       this.debugPhysics = false; // Toggle live vectors with P key
 
       this.bindEvents();
@@ -205,6 +206,7 @@
       this.rimFlashes = { left: 0, right: 0 };
       this.scoreFlashes = { left: 0, right: 0 };
       this.obstacleFlashes = {};
+      this.levelStep = 1;
 
       this.particles = [];
       this.callouts = [];
@@ -646,6 +648,15 @@
 
       this.addCallout(scoredHoop.centerX, scoredHoop.rimY - 56, label, subParts.join("  •  "), color);
 
+      // Advance Level 1 two-step rebound tutorial
+      if (this.levelStep === 1 && (isBank || isObstacle || isBounce || this.shotsMade >= 1)) {
+        this.levelStep = 2;
+        this.addCallout(CFG.WIDTH * 0.5, 168, "STEP 1 CLEAR!", "Now try an obstacle rebound", "#ffd080");
+      } else if (this.levelStep === 2 && (isObstacle || isBounce || this.shotsMade >= 2)) {
+        this.levelStep = 3;
+        this.addCallout(CFG.WIDTH * 0.5, 168, "LEVEL 1 COMPLETE!", "Rebounds mastered!", "#5cf2ff");
+      }
+
       // Flip active target hoop to the opposite end for fun full-court action
       this.player.targetSide = side === "left" ? "right" : "left";
 
@@ -1068,6 +1079,7 @@
         aiming: this.aiming,
         charging: this.player.charging,
         aimData: this.aimData,
+        levelStep: this.levelStep,
         debugPhysics: this.debugPhysics
       });
 

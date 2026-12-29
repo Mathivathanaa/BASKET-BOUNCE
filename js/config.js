@@ -134,6 +134,24 @@
       }
     ],
 
+    // Level 1: Two-step rebound tutorial layout
+    LEVEL_1: {
+      steps: [
+        {
+          id: 1,
+          title: "STEP 1 / 2 · BANK REBOUND",
+          hint: "Bounce off the backboard square into the hoop",
+          targetType: "backboard"
+        },
+        {
+          id: 2,
+          title: "STEP 2 / 2 · OBSTACLE REBOUND",
+          hint: "Redirect the ball off a cyan panel or bumper",
+          targetType: "obstacle"
+        }
+      ]
+    },
+
     // Modes
     MODES: {
       arcade: { id: "arcade", label: "Arcade" },

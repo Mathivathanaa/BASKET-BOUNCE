@@ -199,6 +199,11 @@
       this.drawParticles(ctx, state.particles);
       this.drawCallouts(ctx, state.callouts);
 
+      // Optional Level 1 two-step rebound tutorial guide
+      if (state.phase === "playing" && state.levelStep && state.levelStep <= 2) {
+        this.drawLevelGuide(ctx, state.levelStep, state.hoop, state.obstacles, state.time);
+      }
+
       // Optional live physics vector & collision debug overlay (toggle with P)
       if (state.debugPhysics) {
         this.drawPhysicsDebug(ctx, state.ball);
@@ -1309,6 +1314,75 @@
         }
         ctx.restore();
       }
+    }
+
+    drawLevelGuide(ctx, step, hoop, obstacles, time) {
+      const cfg = CFG.LEVEL_1 && CFG.LEVEL_1.steps[step - 1];
+      if (!cfg) return;
+
+      const pulse = 0.55 + 0.45 * Math.sin((time || 0) * 5);
+
+      ctx.save();
+      // Top-center compact step badge
+      const pillW = 340;
+      const pillH = 44;
+      const px = (CFG.WIDTH - pillW) * 0.5;
+      const py = 104;
+
+      ctx.fillStyle = "rgba(10, 16, 34, 0.84)";
+      ctx.strokeStyle = step === 1 ? "rgba(255, 190, 92, 0.8)" : "rgba(92, 242, 255, 0.8)";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(px, py, pillW, pillH, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "900 11px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = step === 1 ? "#ffd080" : "#70f2ff";
+      ctx.fillText(cfg.title, CFG.WIDTH * 0.5, py + 15);
+
+      ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = "rgba(245, 248, 255, 0.9)";
+      ctx.fillText(cfg.hint, CFG.WIDTH * 0.5, py + 31);
+
+      // Step 1: highlight active backboard rebound square & short arrow into hoop
+      if (step === 1 && hoop) {
+        const isLeft = hoop.side === "left";
+        const sqX = isLeft ? hoop.board.x + hoop.board.w - 4 : hoop.board.x;
+        const sqY = hoop.rimY - 40;
+        ctx.strokeStyle = "rgba(255, 210, 100, " + pulse.toFixed(3) + ")";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(sqX - 6, sqY - 6, 16, 50);
+
+        // Dashed rebound arrow from square down into rim center
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(sqX + (isLeft ? 8 : -4), sqY + 19);
+        ctx.lineTo(hoop.centerX, hoop.rimY - 4);
+        ctx.stroke();
+      }
+
+      // Step 2: highlight rebound obstacles (top_center panel & bumper on target side)
+      if (step === 2 && obstacles) {
+        ctx.strokeStyle = "rgba(92, 242, 255, " + pulse.toFixed(3) + ")";
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([6, 4]);
+        const targetBumperId = hoop && hoop.side === "left" ? "bumper_left" : "bumper_right";
+        for (let i = 0; i < obstacles.length; i++) {
+          const obs = obstacles[i];
+          if (obs.id === "top_center") {
+            ctx.strokeRect(obs.x - obs.w * 0.5 - 6, obs.y - obs.h * 0.5 - 6, obs.w + 12, obs.h + 12);
+          } else if (obs.id === targetBumperId) {
+            ctx.beginPath();
+            ctx.arc(obs.x, obs.y, obs.r + 10, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+      }
+
+      ctx.restore();
     }
 
     drawPhysicsDebug(ctx, ball) {
